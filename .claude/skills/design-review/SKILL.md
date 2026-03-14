@@ -41,11 +41,11 @@ Run these three checks (in parallel where possible):
 
 ### 3. SKiDL Code Quality
 - Read current `circuits/*.py` file(s)
-- Verify using the skidl-syntax skill:
+- Verify using the `.claude/rules/skidl-syntax.md` rules:
   - Every part has `ref`, `value`, and `footprint`?
   - `@subcircuit` used for repeated blocks?
   - Decoupling caps named `C_DECOUP_*`?
-  - `NC()` on all intentionally unused pins?
+  - `NC` on all intentionally unused pins?
   - Net naming: UPPERCASE power rails, camelCase signals?
   - `ERC()` call present in `__main__`?
 

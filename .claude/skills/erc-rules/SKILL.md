@@ -22,7 +22,7 @@ description: >-
 - Output-to-output conflict (two OUT pins on same net)
 - Floating input on active IC
 - Power pin conflict
-- Unconnected pin on IC (unless `NC()`)
+- Unconnected pin on IC (unless `NC`)
 
 **Warnings — investigate, suppress only with justification:**
 - Open-drain needs external pull-up → add resistor or `erc_assert()`
@@ -33,7 +33,7 @@ Every IC VCC pin → 100 nF minimum, named `C_DECOUP_*`
 
 **Intentional NC:**
 ```python
-U1['NC1', 'NC2'] += NC()
+U1['NC1', 'NC2'] += NC
 ```
 
 **Warning suppression:**

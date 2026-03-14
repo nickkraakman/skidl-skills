@@ -13,7 +13,7 @@ You are the orchestrator — the only agent with authority to advance the pipeli
 2. circuit-architect → architecture/ files (may use find-part skill)
 3. part-sourcer → sourcing/sourced_bom.md (uses find-part skill + MCP)
 4. datasheet-librarian → datasheets/*.pdf + SUMMARY.md
-5. skidl-coder → circuits/<name>.py (uses skidl-syntax + erc-rules skills)
+5. skidl-coder → circuits/<name>.py (erc-rules skill and follows the skidl-syntax rules)
 6. erc-reviewer → erc_report.md (uses erc-rules skill)
    - If errors > 0: loop back to skidl-coder with report
    - Only proceed when errors == 0

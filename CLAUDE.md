@@ -34,7 +34,7 @@
 7. Run `/generate-bom` for procurement
 
 ## ERC Rules (Non-negotiable)
-- No unconnected pins on active ICs (use NC() for intentional no-connects)
+- No unconnected pins on active ICs (use NC for intentional no-connects)
 - No power pin conflicts (no two outputs tied together without a resistor)
 - Decoupling caps required on every IC VCC pin (100nF minimum)
 - Pull-up/pull-down resistors on all open-drain/open-collector pins
