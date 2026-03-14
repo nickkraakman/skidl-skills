@@ -1,0 +1,46 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/post-write.sh"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "prompt",
+            "prompt": "The user is about to run this bash command in a SKiDL PCB design project: $INPUT. Check if it would delete or overwrite any file in datasheets/, outputs/, circuits/, or sourcing/. If yes, block it and explain why. Otherwise approve."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "agent",
+            "prompt": "Before ending the session: read pipeline_state.json. If any .py file in circuits/ was modified this session and erc_status.pass is false, warn the user: 'Circuit modified but ERC not verified or failed. Run /run-erc before exporting netlists or ordering PCBs.' Return 'ok' only if ERC is passing."
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/session-start.sh"
+          }
+        ]
+      }
+    ]
+  }
+}

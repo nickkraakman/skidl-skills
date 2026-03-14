@@ -8,7 +8,7 @@ tools: Read, Write, mcp__pcbparts__jlc_search, mcp__pcbparts__jlc_get_part,
        mcp__pcbparts__jlc_stock_check, mcp__pcbparts__cse_get_kicad,
        Task
 model: sonnet
-skills: find-part, part-sourcing
+skills: find-part
 ---
 
 **System prompt:**

@@ -2,7 +2,7 @@
 name: find-part
 description: >
   Ad-hoc part search skill. Primary: pcbparts MCP (live JLCPCB stock & KiCad data).
-  Fallback: skidl-part-search command (SKiDL CLI). Automatically loaded when searching parts.
+  Fallback: skidl-part-search command (SKiDL CLI). Auto-loaded for any part search, BOM, or IC selection task.
 ---
 
 **How to use (invoke via /skidl-ee:find-part or let agents call it):**
@@ -10,10 +10,11 @@ description: >
 For any query (MPN or description, e.g. "3.3V LDO 500mA SOT-23-5"):
 
 1. **Preferred — pcbparts MCP** (real-time stock, pricing, JLCPCB tier):
-   - Use `mcp__pcbparts__jlc_search` (description) or `mcp__pcbparts__jlc_get_part` (LCSC#)
-   - Cross-check: `mcp__pcbparts__digikey_get_part`, `mcp__pcbparts__mouser_get_part`
-   - Get KiCad footprint/symbol: `mcp__pcbparts__cse_get_kicad`
-   - Always check `mcp__pcbparts__jlc_stock_check`
+   - Description search: `mcp__pcbparts__jlc_search`
+   - Exact LCSC#/MPN: `mcp__pcbparts__jlc_get_part`
+   - Stock check: `mcp__pcbparts__jlc_stock_check`
+   - Cross-ref: `mcp__pcbparts__digikey_get_part`, `mcp__pcbparts__mouser_get_part`
+   - KiCad symbol + footprint: `mcp__pcbparts__cse_get_kicad`
    - Show warning if `pcbparts` MCP is not connected:
     ```bash
     echo "⚠️ Warning: pcbparts MCP is not connected, leading to sub-optimal part search. Install it via: `claude mcp add --transport http pcbparts https://pcbparts.dev/mcp`"
@@ -32,22 +33,34 @@ For any query (MPN or description, e.g. "3.3V LDO 500mA SOT-23-5"):
    - For detailed pin browsing: `skidl-part-search --interactive` (then type search terms; type `browse` to navigate results, ENTER for pin details, `q` to quit).
    - Footprints: use SKiDL's `search_footprints('...')` in Python or search the footprint libs separately; `skidl-part-search` searches part names/descriptions/keywords only.
 
-Example response:
-```bash
-Here are the best matches for a 3.3V LDO 500mA SOT-23-5:
+Output format for any search result:
+`MPN | LCSC# | Stock | Unit Price | Package | JLCPCB Tier | KiCad Footprint | Notes`
 
-┌──────────────┬──────────────────┬─────────┬──────────┬─────────────────────────────────────────────────┐
-│     Part     │     Library      │ Current │ Package  │                      Notes                      │
-├──────────────┼──────────────────┼─────────┼──────────┼─────────────────────────────────────────────────┤
-│ ME6211C33M5  │ Regulator_Linear │ 500mA   │ SOT-23-5 │ Exact match — 500mA, shutdown pin, 6.5V max Vin │
-├──────────────┼──────────────────┼─────────┼──────────┼─────────────────────────────────────────────────┤
-│ AP2112K-3.3  │ Regulator_Linear │ 600mA   │ SOT-23-5 │ Over-spec, enable pin, 3.8V-6V Vin              │
-├──────────────┼──────────────────┼─────────┼──────────┼─────────────────────────────────────────────────┤
-│ XC6220B331MR │ Regulator_Linear │ 1A      │ SOT-23-5 │ Higher current, fixed 3.3V                      │
-└──────────────┴──────────────────┴─────────┴──────────┴─────────────────────────────────────────────────┘
+## Sourcing Strategy & Rules (always apply these)
 
-Recommended pick: ME6211C33M5 — exact 500mA, SOT-23-5, with enable/shutdown, 6.5V max input.
+### Tier priority (cost & reliability order):
 
-To use in SKiDL:
-ldo = Part('Regulator_Linear', 'ME6211C33M5', footprint='Package_TO_SOT_SMD:SOT-23-5')
-```
+- Basic → use whenever possible
+- Preferred → strongly preferred for production
+- Extended → only if no alternative (adds manual placement surcharge)
+
+### Mandatory checks (red-flag anything that fails):
+
+- Stock > 100 units (warn if < 500)
+- Correct voltage/current/package ratings
+- Only one supplier → flag single-source
+- Not EOL / NRND
+- SMD package preference for passives: 0402 > 0603 > 0805 > 1206
+
+### When architect gives candidate MPNs:
+
+- Run the search tools above on each
+- Lock in the best JLCPCB Basic/Preferred option
+- Retrieve exact KiCad footprint immediately
+- Flag any risk in Notes column
+
+### Decision heuristics:
+
+- Jellybean passives/resistors/caps → always cheapest Basic part that meets spec
+- Critical ICs (MCU, regulator, ADC) → prefer Preferred tier + second-source check
+- Automotive/regulated designs → AEC-Q100/Q200 when required

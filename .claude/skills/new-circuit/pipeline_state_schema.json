@@ -1,0 +1,20 @@
+{
+  "version": "3.0",
+  "circuit_name": "unnamed",
+  "stage": "initial",
+  "last_updated": "",
+  "active_circuit_file": null,
+  "requirements_complete": false,
+  "architecture_complete": false,
+  "sourcing_complete": false,
+  "datasheets_complete": false,
+  "erc_status": {
+    "last_run": null,
+    "errors": 0,
+    "warnings": 0,
+    "pass": false,
+    "report_path": null
+  },
+  "sourced_bom_version": null,
+  "last_modified_circuit": null
+}
