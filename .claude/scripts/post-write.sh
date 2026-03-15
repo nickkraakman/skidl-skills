@@ -9,7 +9,7 @@ print(json.load(sys.stdin).get('path', ''))
 " 2>/dev/null || echo "")
 
 # Only act on circuit Python files
-if [[ "$FILE_PATH" == */circuits/*.py ]]; then
+if [[ "$FILE_PATH" =~ circuits/.*\.py$ ]]; then
     echo "=== Post-write hook: Checking $FILE_PATH ==="
     
     RESULT=$(python3 -m py_compile "$FILE_PATH" 2>&1)

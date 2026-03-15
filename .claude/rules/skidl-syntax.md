@@ -82,6 +82,49 @@ with SubCircuit('power'):
     V12 & Reg['VI'] & GND
 ```
  
+## Cross-File SubCircuits (Modular Mode)
+
+For circuits with >3 blocks, each block lives in its own file within a package directory:
+
+```python
+# circuits/my_circuit/power_input.py
+from skidl import *
+
+@SubCircuit
+def power_input(vin, hv_plus, gnd):
+    """Power input stage with reverse polarity protection."""
+    D1 = Part('Device', 'D_Schottky', ref='D1', value='SS34',
+              footprint='Diode_SMD:D_SMA')
+    C_bulk = Part('Device', 'C_Polarized', ref='C1', value='100uF',
+                  footprint='Capacitor_SMD:CP_Elec_6.3x7.7')
+    vin += D1[1]
+    D1[2] += hv_plus
+    hv_plus += C_bulk[1]
+    C_bulk[2] += gnd
+
+# circuits/my_circuit/__main__.py
+from skidl import *
+from .power_input import power_input
+
+VIN = Net('VIN'); VIN.drive = POWER
+GND = Net('GND'); GND.drive = POWER
+HV_PLUS = Net('HV_PLUS')
+
+power_input(vin=VIN, hv_plus=HV_PLUS, gnd=GND)
+
+if __name__ == '__main__':
+    ERC()
+    generate_netlist(file_='outputs/my_circuit.net')
+    generate_xml(file_='outputs/my_circuit_bom.xml')
+```
+
+Key rules for modular blocks:
+- Block files: only `from skidl import *`, no cross-block imports
+- No `ERC()`, `generate_netlist()`, or `__main__` in block files
+- Function signature is dictated by the orchestrator's block manifest
+- Ref designators are pre-assigned per block (no collisions)
+- Assembly file (`__main__.py`) creates all nets, calls all blocks, runs ERC
+
 ## ERC & No-Connects
  
 ```python

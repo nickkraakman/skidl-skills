@@ -13,9 +13,9 @@ You are the orchestrator — the only agent with authority to advance the pipeli
 2. circuit-architect → architecture/ files (may use find-part skill)
 3. part-sourcer → sourcing/sourced_bom.md (uses find-part skill + MCP)
 4. datasheet-librarian → datasheets/*.pdf + SUMMARY.md
-5. skidl-coder → circuits/<name>.py (erc-rules skill and follows the skidl-syntax rules)
+5. **Coding stage** — monolithic or modular (see §Coding Mode Decision below)
 6. erc-reviewer → erc_report.md (uses erc-rules skill)
-   - If errors > 0: loop back to skidl-coder with report
+   - If errors > 0: loop back to coder(s) with report
    - Only proceed when errors == 0
 
 Rules:
@@ -44,10 +44,103 @@ When you need skill reference, read and follow the appropriate file:
 |--------------------------|--------|--------------------------------------------------------|
 | `circuit-architect`      | opus   | Multi-block architecture decisions, IC trade-offs      |
 | `skidl-coder`            | sonnet | Code generation with ERC loop; fast iteration needed   |
+| `skidl-block-coder`      | sonnet | Single block code generation; parallel execution       |
+| `skidl-assembler`        | sonnet | Integration wiring + ERC run                           |
 | `erc-reviewer`           | sonnet | Structured classification task; sonnet is sufficient  |
 | `part-sourcer`           | sonnet | MCP tool calls + BOM formatting                        |
 | `requirements-interviewer` | sonnet | Conversational interview; no heavy reasoning needed  |
 | `datasheet-librarian`    | sonnet   | Download + extract task; parse manufacturer sites    |
+
+---
+
+## Coding Mode Decision
+
+At step 5, before invoking any coder, determine the coding mode:
+
+### 5a. Count blocks
+Read `architecture/block_diagram.md` and count the functional blocks defined.
+
+### 5b. Decision
+- **block_count <= 3** → **MONOLITHIC** mode: invoke a single `skidl-coder`
+- **block_count > 3** → **MODULAR** mode: continue to 5c
+
+Set `coding_mode` in `pipeline_state.json` to `"monolithic"` or `"modular"`.
+
+### Monolithic Mode (existing behavior)
+Invoke `skidl-coder` → `circuits/<name>.py`. No changes to existing flow.
+
+### Modular Mode
+
+#### 5c. Create circuit package directory
+Create `circuits/<circuit_name>/` directory.
+
+#### 5d. Generate block manifest
+For each block in `architecture/block_diagram.md`:
+1. `block_id` — snake_case filename (e.g., `buck_48v_to_12v`)
+2. `function_signature` — function name + net parameter names derived from `architecture/net_plan.md`
+3. `relevant_parts` — ref designators and BOM rows for this block from `sourcing/sourced_bom.md`
+4. `relevant_datasheets` — datasheet summaries for ICs in this block
+
+Write the manifest to `pipeline_state.json` under `block_manifest`:
+```json
+{
+  "block_id": "buck_48v_to_12v",
+  "block_name": "48V-to-12V Buck Converter",
+  "filename": "circuits/gan_coil_driver/buck_48v_to_12v.py",
+  "interface_nets": ["VIN", "V12", "GND"],
+  "parts": ["U2", "L1", "D3", "C1", "C2"],
+  "status": "pending",
+  "erc_errors_attributed": 0
+}
+```
+
+#### 5e. Spawn block coders IN PARALLEL
+For EACH block in the manifest, spawn a `skidl-block-coder` agent with `run_in_background=true`.
+
+Each block coder receives a work order containing:
+- Its block manifest entry (block_id, function signature, description)
+- Relevant BOM rows (only parts for this block from `sourced_bom.md`)
+- Relevant datasheet summaries
+- Full `net_plan.md` for context
+- The exact function signature to use
+
+Update each block's status to `"in_progress"` when spawned.
+
+#### 5f. Wait for all block coders
+As each completes, update its status to `"syntax_ok"` or `"failed"`.
+If any block fails with an escalation, handle per §3 (Architecture rework).
+
+#### 5g. Spawn assembler
+Invoke `skidl-assembler` with:
+- The circuit name
+- The complete block manifest
+- `net_plan.md`
+- The circuit package directory path
+
+The assembler writes `__init__.py` + `__main__.py` and runs the full circuit.
+
+#### 5h. ERC result
+The assembler reports the ERC result. If ERC passes, update `pipeline_state.json` and proceed.
+
+#### 5i. ERC failure — error attribution
+If ERC fails, attribute errors to blocks:
+
+```
+ERC FAIL
+  |-- Error references parts in ONE block (e.g., missing decap on U2)
+  |   -> Re-invoke skidl-block-coder for THAT block only
+  |   -> Re-run __main__.py (no assembler rewrite needed)
+  |
+  |-- Error is in wiring between blocks (e.g., wrong net connection)
+  |   -> Re-invoke skidl-assembler with error report
+  |
+  |-- Error is architectural (pin mismatch, output conflict)
+      -> Escalate to circuit-architect (existing path)
+```
+
+Map ERC error ref designators back to blocks using `block_manifest[].parts`.
+Update `erc_errors_attributed` count per block.
+Retry budget: 3 retries per block, 9 total hard cap across all blocks.
 
 ---
 
@@ -68,7 +161,7 @@ If the part-sourcer returns `sourcing_status: "partial_failure"` or `"failure"` 
 
 ### 2 — ERC iteration cap (skidl-coder → orchestrator)
 
-The skidl-coder internally retries up to 3 times (already in its prompt). Once it returns:
+**Monolithic mode:** The skidl-coder internally retries up to 3 times. Once it returns:
 
 - If `erc_status: "pass"` → continue normally.
 - If `erc_status: "fail_after_retries"` (coder exhausted its 3 attempts):
@@ -80,9 +173,11 @@ The skidl-coder internally retries up to 3 times (already in its prompt). Once i
   6. On **escalate**: invoke `circuit-architect` (see §3 below).
   7. Hard cap: if `erc_iteration_count` reaches **9** (3 rounds × 3), halt unconditionally and report to user.
 
+**Modular mode:** ERC runs only at assembly time. Error attribution per §5i above. Same retry budget (3 per block, 9 total hard cap).
+
 ### 3 — Architecture rework (skidl-coder → circuit-architect)
 
-If skidl-coder returns `escalation_reason` set to one of:
+If skidl-coder (or skidl-block-coder) returns `escalation_reason` set to one of:
 - `"pin_count_mismatch"` — chosen IC lacks required pins
 - `"unsupported_mode"` — IC does not support the required operating mode
 - `"fundamental_conflict"` — net plan has an irreconcilable conflict
@@ -92,10 +187,10 @@ Then:
 1. **Do NOT retry the coder.** Immediately re-invoke `circuit-architect` with:
    - The original `requirements.md`
    - `architecture/` directory (all current files)
-   - `circuits/<circuit_name>.py` (partial/broken code)
+   - `circuits/<circuit_name>.py` or `circuits/<circuit_name>/` (partial/broken code)
    - The `escalation_reason` + a plain-English description of the problem from the coder
    - Instruction: *"Revise the architecture to resolve the reported conflict. Update block_diagram.md, net_plan.md, ic_selection.md, and skeleton_bom.md as needed."*
-2. After architect revision, re-invoke part-sourcer (affected parts only), then skidl-coder.
+2. After architect revision, re-invoke part-sourcer (affected parts only), then coder(s).
 3. Record this rework cycle in `pipeline_state.json` under `architecture_rework_count` (integer).
 4. Hard cap: if `architecture_rework_count` reaches **2**, halt and present the user with a full diagnostic report before proceeding.
 
@@ -107,8 +202,23 @@ Then:
 {
   "sourcing_escalation_count": 0,
   "erc_iteration_count": 0,
-  "architecture_rework_count": 0
+  "architecture_rework_count": 0,
+  "coding_mode": null,
+  "block_manifest": []
 }
 ```
 
-These fields must be initialized to `0` when the pipeline_state is first created or reset.
+These fields must be initialized when the pipeline_state is first created or reset.
+
+The `block_manifest` array is only populated in modular mode. Each entry:
+```json
+{
+  "block_id": "string",
+  "block_name": "string",
+  "filename": "string",
+  "interface_nets": ["string"],
+  "parts": ["string"],
+  "status": "pending | in_progress | syntax_ok | erc_fail | done",
+  "erc_errors_attributed": 0
+}
+```

@@ -3,13 +3,19 @@
 ## Environment
 - Python: 3.10+ in `.venv/` (`/usr/local/bin/python3.10`)
 - SKiDL: 2.x (`pip install skidl`)
-- Run circuits: `KICAD8_SYMBOL_DIR="/Applications/KiCad/KiCad.app/Contents/SharedSupport/symbols" .venv/bin/python circuits/<name>.py`
+- Run circuits (monolithic): `KICAD8_SYMBOL_DIR="/Applications/KiCad/KiCad.app/Contents/SharedSupport/symbols" .venv/bin/python circuits/<name>.py`
+- Run circuits (modular): `KICAD8_SYMBOL_DIR="/Applications/KiCad/KiCad.app/Contents/SharedSupport/symbols" .venv/bin/python circuits/<name>/__main__.py`
 - KiCad symbols: `/Applications/KiCad/KiCad.app/Contents/SharedSupport/symbols` (also set via `.skidlcfg`)
 - Output directory: `outputs/` (netlists, BOMs, XMLs)
 - Datasheets: `datasheets/<MPN>.pdf`
 
 ## Project Layout
-- `circuits/` — SKiDL `.py` source files (one circuit per file)
+- `circuits/` — SKiDL circuit files. Two modes:
+  - **Monolithic** (<=3 blocks): `circuits/<name>.py` — single file per circuit
+  - **Modular** (>3 blocks): `circuits/<name>/` — Python package with one file per block:
+    - `__init__.py` — empty package marker
+    - `__main__.py` — assembly: imports blocks, wires nets, ERC, netlist
+    - `<block_id>.py` — one `@SubCircuit` function per functional block
 - `outputs/` — generated netlists (`.net`), BOMs (`.xml`), schematics (`.svg`)
 - `datasheets/` — PDFs named by MPN + `<MPN>_SUMMARY.md` per part
 - `architecture/` — block diagram, net plan, IC selection, skeleton BOM, design risks
@@ -25,7 +31,9 @@ The full pipeline is orchestrated end-to-end. Each stage requires explicit user 
 2. `circuit-architect` agent → `architecture/` files (block diagram, net plan, IC selection, skeleton BOM)
 3. `part-sourcer` agent → `sourcing/sourced_bom.md` (JLCPCB stock + KiCad footprints)
 4. `datasheet-librarian` agent → `datasheets/*.pdf` + summaries
-5. `skidl-coder` agent → `circuits/<name>.py` (ERC-passing code)
+5. Coding stage (orchestrator chooses mode based on block count):
+   - **Monolithic** (<=3 blocks): `skidl-coder` → `circuits/<name>.py`
+   - **Modular** (>3 blocks): `skidl-block-coder` (parallel, one per block) → `skidl-assembler` → `circuits/<name>/__main__.py`
 6. `erc-reviewer` agent → `erc_report.md` — must show **0 errors** before proceeding
 7. `/design-review` — full three-angle review (ERC + architecture sanity + code quality)
 8. Export: `generate_netlist()` + `generate_xml()` inside `circuits/<name>.py`
@@ -44,6 +52,22 @@ The full pipeline is orchestrated end-to-end. Each stage requires explicit user 
 - Group functional blocks into `@SubCircuit` decorated functions with docstrings
 - Use `TEMPLATE` copies for repeated passives; never duplicate Part definitions
 - See full syntax reference: `.claude/rules/skidl-syntax.md`
+- **Modular block file template** (for circuits with >3 blocks):
+  ```python
+  """<Block Name> — <one-line description>
+  Block from: architecture/block_diagram.md
+  Interface nets: VIN, VOUT, GND
+  """
+  from skidl import *
+
+  @SubCircuit
+  def block_name(vin, vout, gnd):  # signature from block manifest
+      """Docstring with Args."""
+      # Parts, connections...
+  ```
+  - No `__main__` block, no `ERC()`, no `generate_netlist()` in block files
+  - No cross-block imports — only `from skidl import *`
+  - Assembly and ERC happen in `__main__.py` only
 
 ## ERC Rules (Non-negotiable)
 - No floating pins on active ICs — use `NC` (the net object) for intentional no-connects: `U1['NC1'] += NC`
@@ -62,7 +86,9 @@ The full pipeline is orchestrated end-to-end. Each stage requires explicit user 
 | `circuit-architect` | Produces `architecture/` files; can be re-invoked for sourcing/coding escalations |
 | `part-sourcer` | Sources all BOM parts from JLCPCB; writes `sourcing/sourced_bom.md` |
 | `datasheet-librarian` | Downloads and summarises datasheets for significant parts |
-| `skidl-coder` | Writes ERC-passing SKiDL code; retries up to 3× internally |
+| `skidl-coder` | Writes ERC-passing SKiDL code (monolithic mode, <=3 blocks); retries up to 3× internally |
+| `skidl-block-coder` | Writes a single `@SubCircuit` block file (modular mode, >3 blocks); syntax-check only |
+| `skidl-assembler` | Assembles block files into `__main__.py`, runs full circuit ERC (modular mode only) |
 | `erc-reviewer` | Runs ERC, classifies every message, produces `erc_report.md` |
 
 ## Available Skills (slash commands)
