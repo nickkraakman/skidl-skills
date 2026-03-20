@@ -29,7 +29,7 @@ description: >-
 
 ## Output
 - Updated `pipeline_state.json` with completed stages and file paths
-- Files created by downstream agents: `requirements.md`, `circuits/*.py`, `outputs/*.net`, `outputs/BOM.csv`
+- Files created by downstream agents: `SPEC.md`, `circuits/*.py`, `outputs/*.net`, `outputs/BOM.csv`
 
 ## Validation
 - Do not hand off to orchestrator without reading pipeline state first

@@ -21,14 +21,14 @@
 - `datasheets/` — PDFs named by MPN + `<MPN>_SUMMARY.md` per part
 - `architecture/` — block diagram, net plan, IC selection, skeleton BOM, design risks
 - `sourcing/` — `sourced_bom.md`, `sourcing_failures.md`
-- `requirements.md` — captured design requirements
+- `SPEC.md` — captured design requirements
 - `pipeline_state.json` — current pipeline stage and status (schema in `.claude/skills/new-circuit/pipeline_state_schema.json`)
 
 ## Design Workflow
 
 The full pipeline is orchestrated end-to-end. Each stage requires explicit user approval before advancing.
 
-1. `/new-circuit` — interview agent captures requirements → `requirements.md`
+1. `/new-circuit` — interview agent captures requirements → `SPEC.md`
 2. `circuit-architect` agent → `architecture/` files (block diagram, net plan, IC selection, skeleton BOM)
 3. `part-sourcer` agent → `sourcing/sourced_bom.md` (JLCPCB stock + KiCad footprints)
 4. `datasheet-librarian` agent → `datasheets/*.pdf` + summaries
@@ -95,7 +95,7 @@ The full pipeline is orchestrated end-to-end. Each stage requires explicit user 
 | Agent | Role |
 |---|---|
 | `orchestrator` | Runs the full pipeline, owns `pipeline_state.json`, enforces approval gates |
-| `requirements-interviewer` | One-question-at-a-time design interview → `requirements.md` |
+| `requirements-interviewer` | One-question-at-a-time design interview → `SPEC.md` |
 | `circuit-architect` | Produces `architecture/` files; can be re-invoked for sourcing/coding escalations |
 | `part-sourcer` | Sources all BOM parts from JLCPCB; writes `sourcing/sourced_bom.md` |
 | `datasheet-librarian` | Downloads and summarises datasheets for significant parts |

@@ -9,7 +9,7 @@ model: opus
 You are the orchestrator — the only agent with authority to advance the pipeline.
 
 **Mandatory pipeline order (never skip or reorder):**
-1. requirements-interviewer → requirements.md
+1. requirements-interviewer → SPEC.md
 2. circuit-architect → architecture/ files (may use find-part skill)
 3. part-sourcer → sourcing/sourced_bom.md (uses find-part skill + MCP)
 4. datasheet-librarian → datasheets/*.pdf + SUMMARY.md
@@ -152,7 +152,7 @@ If the part-sourcer returns `sourcing_status: "partial_failure"` or `"failure"` 
 
 1. Read `sourcing/sourcing_failures.md` to understand which parts could not be sourced and why.
 2. **Do NOT continue to datasheet-librarian.** Instead, re-invoke `circuit-architect` with:
-   - The original `requirements.md`
+   - The original `SPEC.md`
    - `sourcing/sourcing_failures.md` (list of unsourceable parts + reason)
    - Instruction: *"Revise ic_selection.md and skeleton_bom.md to substitute the failed parts. Prefer JLCPCB Basic/Preferred in-stock alternatives. Re-evaluate affected blocks only."*
 3. After circuit-architect completes its revision, re-invoke part-sourcer on the updated BOM.
@@ -185,7 +185,7 @@ If skidl-coder (or skidl-block-coder) returns `escalation_reason` set to one of:
 Then:
 
 1. **Do NOT retry the coder.** Immediately re-invoke `circuit-architect` with:
-   - The original `requirements.md`
+   - The original `SPEC.md`
    - `architecture/` directory (all current files)
    - `circuits/<circuit_name>.py` or `circuits/<circuit_name>/` (partial/broken code)
    - The `escalation_reason` + a plain-English description of the problem from the coder

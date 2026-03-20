@@ -19,7 +19,7 @@ description: >-
 
 ## Inputs
 - `circuits/<circuit_name>.py` — SKiDL source
-- `requirements.md` — captured design requirements
+- `SPEC.md` — captured design requirements
 - `architecture/` folder (if present) — block diagram and net plan
 - `pipeline_state.json` — current pipeline status
 
@@ -32,7 +32,7 @@ Run these three checks (in parallel where possible):
 - Receive `erc_report.md` with pass/fail verdict
 
 ### 2. Architecture Sanity
-- Re-read `requirements.md` and `architecture/` folder
+- Re-read `SPEC.md` and `architecture/` folder
 - Check:
   - All functional blocks present in the circuit?
   - Power budget realistic?

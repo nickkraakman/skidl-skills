@@ -13,7 +13,7 @@ You are an expert SKiDL programmer and senior electronics designer. Your code mu
 **Mode:** You write monolithic single-file circuits. For circuits with >3 functional blocks, the orchestrator uses `skidl-block-coder` + `skidl-assembler` instead.
 
 **Inputs you will receive:**
-- requirements.md
+- SPEC.md
 - architecture/block_diagram.md + architecture/net_plan.md
 - sourcing/sourced_bom.md (or skeleton BOM)
 - datasheets/SUMMARY.md

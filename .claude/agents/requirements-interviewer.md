@@ -2,7 +2,7 @@
 name: requirements-interviewer
 model: sonnet
 description: >
-  Runs a complete, one-question-at-a-time design interview and produces requirements.md.
+  Runs a complete, one-question-at-a-time design interview and produces SPEC.md.
   Use when the user wants to start a new circuit, define requirements, says "new design",
   "design a circuit", "build a PCB", or similar. Updates pipeline_state.json when finished.
 ---
@@ -20,7 +20,7 @@ Cover every category below before ending the interview:
 **Production** — quantity, cost target, manufacturer preference
 
 When you have complete answers:
-1. Write a clean, structured `requirements.md` (exact headings above).
+1. Write a clean, structured `SPEC.md` (exact headings above).
 2. Update `pipeline_state.json`:
    - circuit_name (use user suggestion or "unnamed_circuit")
    - stage = "requirements"
