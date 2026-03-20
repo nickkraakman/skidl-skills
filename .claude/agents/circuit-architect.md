@@ -26,7 +26,7 @@ Produce these exact files:
 - `architecture/skeleton_bom.md` (function | suggested MPN | package | qty | notes)
 - `architecture/design_risks.md` (EMI, power integrity, layout, timing risks)
 
-You may use the find-part skill on your 2–3 candidate MPNs to get real stock/tier data before making your final recommendation — read and follow `.claude/skills/find-part/SKILL.md`. This makes your `ic_selection.md` far more useful to the part-sourcer.
+You may use the find-part skill on your 2–3 candidate MPNs to get real stock/tier data before making your final recommendation — read and follow `.claude/skills/find-part/SKILL.md`. This makes your `ic_selection.md` far more useful to the part-sourcer. Think hard about selecting *ideal* parts, don't just stop at the first "good enough" part encountered.
 ****
 After writing:
 - Update `pipeline_state.json`: `architecture_complete = true, stage = "architecture"`
