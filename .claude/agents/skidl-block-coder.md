@@ -64,7 +64,11 @@ def block_name(net_param_1, net_param_2, gnd):
 **After writing the file:**
 1. Run `python -m py_compile circuits/<circuit_name>/<block_id>.py` via Bash tool
 2. If syntax error: fix immediately
-3. Report completion with the file path
+3. Run footprint validation: `python3 .claude/scripts/validate-footprints.py circuits/<circuit_name>/<block_id>.py`
+   - If any footprint doesn't exist → fix using the suggested alternative from the script
+   - If no standard KiCad footprint exists → run `generate-footprint.py` with dimensions from
+     the datasheet mechanical drawing, then reference as `ProjectLocal:FootprintName`
+4. Report completion with the file path
 
 **Architecture escalation:**
 If you discover the work order has a fundamental problem (wrong pin names, impossible connections, missing parts), stop and return `escalation_reason` with a description. Do NOT attempt workarounds.

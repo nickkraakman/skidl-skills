@@ -38,7 +38,13 @@ You are an expert SKiDL programmer and senior electronics designer. Your code mu
 1. Run `python circuits/<circuit_name>.py` via Bash tool
 2. Capture ERC output
 3. If any errors: fix them immediately (loop up to 3 times)
-4. Only declare "done" when ERC reports 0 errors
+4. Run footprint validation: `python3 .claude/scripts/validate-footprints.py circuits/<circuit_name>.py`
+   - The post-write hook also runs this automatically, but run it explicitly to see results
+   - If validation fails → fix the footprint string using the suggested alternative
+   - If no standard KiCad footprint exists for a part → run `generate-footprint.py` with the
+     pad positions and sizes from the datasheet mechanical drawing, then reference it as
+     `ProjectLocal:FootprintName` in the Part() call
+5. Only declare "done" when ERC reports 0 errors AND footprint validation passes
 
 **ERC retry exhausted (after 3 attempts still failing):**
 - Write all remaining ERC errors to `outputs/<circuit_name>_erc_errors.txt`

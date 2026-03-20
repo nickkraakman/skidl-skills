@@ -49,6 +49,17 @@ Run these three checks (in parallel where possible):
   - Net naming: UPPERCASE power rails, camelCase signals?
   - `ERC()` call present in `__main__`?
 
+### 4. Footprint Validation
+- Run: `python3 .claude/scripts/validate-footprints.py circuits/<circuit_name>/` (or `.py` for monolithic)
+- Every missing footprint is a **HIGH** severity finding — it will cause KiCad import errors
+- For each missing footprint in the report:
+  - If the script suggests close matches → recommend the corrected string
+  - If no standard library match exists → generate a custom footprint:
+    1. Read the datasheet mechanical drawing from `datasheets/<MPN>_SUMMARY.md` or PDF
+    2. Run `.claude/scripts/generate-footprint.py` with pad positions and sizes
+    3. Update the circuit code to reference `ProjectLocal:FootprintName`
+- Do not mark review complete until footprint validation exits 0
+
 ## Output
 
 Write `outputs/design_review.md` using this structure:
