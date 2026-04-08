@@ -1,0 +1,21 @@
+{
+  "name": "skidl-skills",
+  "description": "Agentic KiCad PCB design workflow using SKiDL — architect, source, code, and verify circuits with AI agents.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Nick Kraakman",
+    "email": "nick@waveguide.blog"
+  },
+  "homepage": "https://github.com/nickkraakman/skidl-skills",
+  "repository": "https://github.com/nickkraakman/skidl-skills",
+  "license": "MIT",
+  "keywords": [
+    "skidl",
+    "kicad",
+    "pcb",
+    "circuit",
+    "electronics",
+    "electrical",
+    "engineering"
+  ]
+}

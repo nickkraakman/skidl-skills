@@ -1,0 +1,20 @@
+{
+  "name": "waveguide-marketplace",
+  "description": "Marketplace for electrical engineering plugins",
+  "owner": {
+    "name": "Nick Kraakman",
+    "email": "nick@waveguide.blog"
+  },
+  "plugins": [
+    {
+      "name": "skidl-skills",
+      "description": "Agentic KiCad PCB design workflow using SKiDL — architect, source, code, and verify circuits with AI agents.",
+      "version": "1.0.0",
+      "source": "./",
+      "author": {
+        "name": "Nick Kraakman",
+        "email": "nick@waveguide.blog"
+      }
+    }
+  ]
+}

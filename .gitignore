@@ -1,0 +1,20 @@
+# Ignore everything...
+*
+# ...except Claude plugin related files
+!CLAUDE.md
+!.claude-plugin
+!.claude-plugin/**
+.claude-plugin/.DS_Store
+!agents
+!agents/**
+!hooks
+!hooks/**
+!rules
+!rules/**
+!scripts
+!scripts/**
+!skills
+!skills/**
+!.gitignore
+!README.md
+!settings.json
