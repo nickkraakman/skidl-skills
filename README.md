@@ -75,9 +75,16 @@ claude
 /new-circuit
 ```
 
+> [!IMPORTANT]
+> Claude is slow, and it will ask you for permission many times. Expect the process to take about 30 - 60 minutes from idea to netlist.
+
 Here is an example of the files this plugin will create for you:
 
 ![Example SKiDL Skills Output](./public/skidl-skills-example-output.png)
+
+And this is an example of a PCB netlist I created with this plugin (I placed the parts manually):
+
+![Example SKiDL Skills PCB netlist](./public/skidl-skills-example-pcb-netlist.png)
 
 ## Updating
 
