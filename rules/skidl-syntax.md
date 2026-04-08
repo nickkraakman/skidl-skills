@@ -1,9 +1,22 @@
 ---
-description: SKiDL syntax reference for part instantiation, nets, subcircuits, and output commands
+description: SKiDL coding conventions, syntax reference, ERC rules, and footprint validation
 paths: 
     - "**/*.py"
 alwaysApply: false
 ---
+
+# SKiDL Conventions
+
+- Always `from skidl import *` at the top
+- Use `dest=TEMPLATE` (not `TEMPLATE`) for parts instantiated multiple times
+- Net naming: UPPERCASE for power rails (`VCC`, `GND`, `V3V3`), camelCase for signals (`txData`, `csBar`)
+- Supply nets require `.drive = POWER` to pass ERC
+- Always assign `ref`, `value`, and `footprint` on every Part before generating a netlist
+- Footprints: KiCad format — `'Library.pretty:Footprint_Name'`
+- `+=` is the only connection operator — never use `=` for net connections
+- SKiDL slices `[2:4]` are **inclusive on both ends** (unlike Python)
+- Group functional blocks into `@SubCircuit` decorated functions with docstrings
+- Use `TEMPLATE` copies for repeated passives; never duplicate Part definitions
 
 # SKiDL Syntax Reference
  
@@ -125,6 +138,20 @@ Key rules for modular blocks:
 - Ref designators are pre-assigned per block (no collisions)
 - Assembly file (`__main__.py`) creates all nets, calls all blocks, runs ERC
 
+**Modular block file template:**
+```python
+"""<Block Name> — <one-line description>
+Block from: architecture/block_diagram.md
+Interface nets: VIN, VOUT, GND
+"""
+from skidl import *
+
+@SubCircuit
+def block_name(vin, vout, gnd):  # signature from block manifest
+    """Docstring with Args."""
+    # Parts, connections...
+```
+
 ## ERC & No-Connects
  
 ```python
@@ -143,7 +170,30 @@ if __name__ == '__main__':
     generate_xml()      # → <script_name>.xml  (BOM tools)
     generate_pcb()      # → <script_name>.kicad_pcb  (requires KiCad)
 ```
- 
+
+## ERC Rules (Non-negotiable)
+
+- No floating pins on active ICs — use `NC` (the net object) for intentional no-connects: `U1['NC1'] += NC`
+- No power pin conflicts (two `OUT` pins on the same net without isolation)
+- Decoupling caps required on every IC VCC pin — 100 nF minimum, named `C_DECOUP_<IC_REF>`
+- Pull-up/pull-down resistors required on all open-drain/open-collector pins
+- `ERC()` must be called in `__main__` before `generate_netlist()`
+- `generate_bom()` does not exist — use `generate_xml(file_='outputs/<name>_bom.xml')` instead
+- "Insufficient drive current" warnings on power nets without `PWR_FLAG` are expected — not errors
+
+## Footprint Validation (Non-negotiable)
+
+- Every `footprint='Lib:Name'` string must resolve to an actual `.kicad_mod` file before netlist export
+- Validation script: `python3 scripts/validate-footprints.py circuits/<name>.py` (or dir for modular)
+  - Checks both KiCad system library and `footprints/` project-local library
+  - Suggests close matches for typos/version differences
+- Run automatically by the post-write hook; also run explicitly by erc-reviewer and design-review
+- If a part has no standard KiCad footprint: generate one with `scripts/generate-footprint.py`
+  - Provide pad positions/sizes from the datasheet mechanical drawing
+  - Output goes to `footprints/<LibraryName>.pretty/<FootprintName>.kicad_mod`
+  - Reference in SKiDL as `footprint='LibraryName:FootprintName'`
+- Do NOT export a netlist until `validate-footprints.py` exits 0
+
 ## Common Pitfalls
  
 - `=` rebinds Python variables — **only `+=` makes connections**

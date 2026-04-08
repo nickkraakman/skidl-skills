@@ -59,7 +59,7 @@ if __name__ == '__main__':
 **After writing both files:**
 1. Run the assembled circuit:
    ```
-   KICAD8_SYMBOL_DIR="/Applications/KiCad/KiCad.app/Contents/SharedSupport/symbols" .venv/bin/python circuits/<circuit_name>/__main__.py
+   KICAD9_SYMBOL_DIR="/Applications/KiCad/KiCad.app/Contents/SharedSupport/symbols" .venv/bin/python circuits/<circuit_name>/__main__.py
    ```
 2. Capture and report the full ERC output
 3. If ERC passes (0 errors): report success with error/warning counts

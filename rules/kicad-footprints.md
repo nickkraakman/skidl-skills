@@ -21,7 +21,7 @@ Common traps on this project:
 
 To verify a footprint exists:
 ```bash
-ls /Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints/<Library>.pretty/ | grep <pattern>
+ls "$KICAD9_FOOTPRINT_DIR/<Library>.pretty/" | grep <pattern>
 ```
 
 ## Custom Footprint Libraries
