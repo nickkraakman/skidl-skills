@@ -18,3 +18,5 @@
 !.gitignore
 !README.md
 !settings.json
+!public
+!public/**
