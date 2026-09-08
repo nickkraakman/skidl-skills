@@ -7,18 +7,31 @@ alwaysApply: true
 
 The full pipeline is orchestrated end-to-end. Each stage requires explicit user approval before advancing.
 
-1. `/new-circuit` — interview agent captures requirements → `SPEC.md`
-2. `circuit-architect` agent → `architecture/` files (block diagram, net plan, IC selection, skeleton BOM)
-3. `part-sourcer` agent → `sourcing/sourced_bom.md` (JLCPCB stock + KiCad footprints)
-4. `datasheet-librarian` agent → `datasheets/*.pdf` + summaries
-5. Coding stage (orchestrator chooses mode based on block count):
-   - **Monolithic** (<=3 blocks): `skidl-coder` → `circuits/<name>.py`
-   - **Modular** (>3 blocks): `skidl-block-coder` (parallel, one per block) → `skidl-assembler` → `circuits/<name>/__main__.py`
-6. `erc-reviewer` agent → `erc_report.md` — must show **0 errors** before proceeding
-7. `/design-review` — full three-angle review (ERC + architecture sanity + code quality)
-8. Export: `generate_netlist()` + `generate_xml()` inside `circuits/<name>.py`
+**Phases are context-isolated.** Nothing carries between them except a handoff file on
+disk: each phase reads its predecessor's handoff before starting, writes its own before
+returning, and then its context is gone. The contract is in `rules/phase-handoff.md`.
 
-**Recovery loops are automatic:** sourcing failures re-invoke the architect; ERC failures loop back to the coder (up to 3×); unresolvable failures escalate to the user.
+| # | Stage | Reads | Writes handoff | Artifacts |
+|---|-------|-------|----------------|-----------|
+| 1 | `/new-circuit` → `requirements-interviewer` | the user | `handoffs/01_requirements.md` | `SPEC.md` |
+| 2 | `circuit-architect` | `01_requirements.md` | `handoffs/02_architecture.md` | `architecture/*` |
+| 3 | `part-sourcer` | `02_architecture.md` | `handoffs/03_sourcing.md` | `sourcing/sourced_bom.md` |
+| 4 | `datasheet-librarian` | `03_sourcing.md` | `handoffs/04_datasheets.md` | `datasheets/*.pdf` + summaries |
+| 5 | coding stage (mode by block count) | `04_datasheets.md` | `handoffs/05_coding.md` | `circuits/*` |
+| 6 | `erc-reviewer` | `05_coding.md` | `handoffs/06_erc.md` | `erc_report.md` — **0 errors** required |
+| 7 | `/design-review` | `06_erc.md` | — | `outputs/design_review.md` |
+| 8 | Export | `06_erc.md` | — | `generate_netlist()` + `generate_xml()` |
+
+Stage 5 mode:
+- **Monolithic** (<=3 blocks): `skidl-coder` → `circuits/<name>.py`
+- **Modular** (>3 blocks): `skidl-block-coder` (parallel, one per block, each writing
+  `handoffs/05_blocks/<block_id>.md`) → `skidl-assembler` → `circuits/<name>/__main__.py`
+
+**Recovery loops are automatic:** sourcing failures re-invoke the architect; ERC failures loop back to the coder (up to 3×); unresolvable failures escalate to the user. A re-invoked phase overwrites its handoff file and bumps `revision:`, so downstream phases never read a stale one.
+
+**Context checkpoints:** because every phase's output is on disk, running `/clear` at any
+approval gate is safe. Resume with `/new-circuit` → "resume"; it reads `last_handoff` from
+`pipeline_state.json` and picks up exactly where the pipeline stopped.
 
 ## Available Agents
 

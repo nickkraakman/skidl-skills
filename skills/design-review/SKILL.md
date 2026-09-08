@@ -18,10 +18,29 @@ description: >-
 - Invoked via `/skidl-ee:design-review [circuit_name]`
 
 ## Inputs
+- `handoffs/*.md` — the phase handoff chain (read these **first**, see below)
 - `circuits/<circuit_name>.py` — SKiDL source
 - `SPEC.md` — captured design requirements
 - `architecture/` folder (if present) — block diagram and net plan
 - `pipeline_state.json` — current pipeline status
+
+## Read the handoff chain first
+
+Unlike a pipeline phase, a review deliberately reads across all phases — but read the
+handoffs before the artifacts. Each one's `## Decisions` tells you what was chosen *and
+why*, which is the difference between a finding and a false positive:
+
+| Handoff | What it saves you from flagging |
+|---|---|
+| `handoffs/01_requirements.md` | Judging the design against requirements it never had — `## Decisions` marks constraints `[HARD]` vs `[SOFT]` |
+| `handoffs/02_architecture.md` | Re-litigating IC and topology choices that were made for a stated reason |
+| `handoffs/03_sourcing.md` | Flagging a part substitution that was deliberate, or missing a `⚠️ CUSTOM FP NEEDED` carried forward |
+| `handoffs/05_coding.md` | Re-reporting intentional NC pins, open-drain nets, and known false-positive warnings |
+| `handoffs/06_erc.md` | Repeating an ERC run whose dispositions are already recorded |
+
+A finding that contradicts a handoff `## Decisions` entry is still valid — but say which
+decision it contradicts and why the reasoning does not hold. That is far more useful than
+a bare flag.
 
 ## Procedure
 
@@ -32,7 +51,8 @@ Run these three checks (in parallel where possible):
 - Receive `erc_report.md` with pass/fail verdict
 
 ### 2. Architecture Sanity
-- Re-read `SPEC.md` and `architecture/` folder
+- Re-read `SPEC.md` and `architecture/` folder, plus the `## Carried forward` sections of
+  every handoff — deferred questions and known gaps concentrate there
 - Check:
   - All functional blocks present in the circuit?
   - Power budget realistic?
@@ -83,6 +103,8 @@ Severity: <count> HIGH, <count> MEDIUM, <count> LOW issues
 ## Validation
 
 - Every HIGH-severity finding must include a specific SKiDL fix snippet
+- Every open item in any handoff's `## Carried forward` is either resolved by the code or
+  appears as a finding — silently dropping one is how known gaps reach fabrication
 - Update `pipeline_state.json` with `review_status` after writing the report
 - If HIGH severity issues found → offer to auto-fix by spawning `skidl-coder` with the report
 - If no issues → declare circuit ready for BOM/netlist export

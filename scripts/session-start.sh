@@ -26,6 +26,7 @@ print("  Circuit : {}".format(s.get("circuit_name", "unnamed")))
 print("  Stage   : {}".format(s.get("stage", "unknown")))
 print("  ERC     : {}".format("PASS" if erc.get("pass") else "FAIL / not run"))
 print("  Last ERC: {}".format(erc.get("last_run", "never")))
+print("  Handoff : {}".format(s.get("last_handoff") or "none — phase not gated"))
 ' 2>/dev/null || echo "  (pipeline_state.json unreadable)"
 else
     echo "⚠️  No pipeline_state.json yet — run /new-circuit"
@@ -35,4 +36,5 @@ fi
 echo "📁 circuits/  : $(ls circuits/*.py 2>/dev/null | wc -l | tr -d ' ') files"
 echo "📁 datasheets/: $(ls datasheets/*.pdf 2>/dev/null | wc -l | tr -d ' ') PDFs"
 echo "📁 outputs/   : $(ls outputs/ 2>/dev/null | wc -l | tr -d ' ') files"
+echo "📁 handoffs/  : $(ls handoffs/*.md handoffs/05_blocks/*.md 2>/dev/null | wc -l | tr -d ' ') phase files"
 echo "=== Ready for design work ==="

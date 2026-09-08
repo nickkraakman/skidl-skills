@@ -1,5 +1,5 @@
 {
-  "version": "4.0",
+  "version": "5.0",
   "circuit_name": "unnamed",
   "stage": "initial",
   "last_updated": "",
@@ -21,5 +21,14 @@
   "block_manifest": [],
   "sourcing_escalation_count": 0,
   "erc_iteration_count": 0,
-  "architecture_rework_count": 0
+  "architecture_rework_count": 0,
+  "handoffs": {
+    "requirements": null,
+    "architecture": null,
+    "sourcing": null,
+    "datasheets": null,
+    "coding": null,
+    "erc": null
+  },
+  "last_handoff": null
 }

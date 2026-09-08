@@ -18,5 +18,6 @@ Detailed conventions and workflow documentation live in `rules/`:
 | `environment.md` | always | Python, KiCad paths (cross-platform), how to run circuits |
 | `project-layout.md` | always | Directory structure |
 | `design-workflow.md` | always | Pipeline stages, agents, skills, MCP tools, hooks |
+| `phase-handoff.md` | always | Phase handoff contract: how each phase writes its handoff and clears context |
 | `skidl-syntax.md` | `**/*.py` | Coding conventions, syntax reference, ERC rules, footprint validation |
 | `kicad-footprints.md` | `**/*.kicad_mod` | Footprint format, custom libraries |
