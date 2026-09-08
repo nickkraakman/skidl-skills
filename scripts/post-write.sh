@@ -1,37 +1,42 @@
 #!/bin/bash
-set -euo pipefail
+# PostToolUse:Write hook — syntax + footprint check on circuit files.
+# Exit 2 (with stderr) is the blocking status Claude reads back; exit 1 is only
+# shown to the user, so failures here must use 2.
+set -uo pipefail
 
-# Read JSON from stdin (Claude hook format)
 INPUT=$(cat)
-FILE_PATH=$(echo "$INPUT" | python3 -c "
+FILE_PATH=$(printf '%s' "$INPUT" | python3 -c "
 import sys, json
-print(json.load(sys.stdin).get('path', ''))
+d = json.load(sys.stdin)
+print(d.get('tool_input', {}).get('file_path') or d.get('path', ''))
 " 2>/dev/null || echo "")
 
 # Only act on circuit Python files
 if [[ "$FILE_PATH" =~ circuits/.*\.py$ ]]; then
     echo "=== Post-write hook: Checking $FILE_PATH ==="
-    
-    RESULT=$(python3 -m py_compile "$FILE_PATH" 2>&1)
-    if [ $? -ne 0 ]; then
-        echo "⚠️  SYNTAX ERROR in $FILE_PATH:"
-        echo "$RESULT"
-        echo "→ Fix required before continuing."
-        exit 1
+
+    if ! RESULT=$(python3 -m py_compile "$FILE_PATH" 2>&1); then
+        {
+            echo "⚠️  SYNTAX ERROR in $FILE_PATH:"
+            echo "$RESULT"
+            echo "→ Fix required before continuing."
+        } >&2
+        exit 2
     fi
-    
+
     echo "✓ $FILE_PATH syntax OK"
 
     # Validate footprints against KiCad library + project-local footprints/
     VALIDATE_SCRIPT="$(dirname "$0")/validate-footprints.py"
     if [ -f "$VALIDATE_SCRIPT" ]; then
-        FP_RESULT=$(python3 "$VALIDATE_SCRIPT" "$FILE_PATH" 2>&1)
-        FP_EXIT=$?
-        echo "$FP_RESULT"
-        if [ $FP_EXIT -ne 0 ]; then
-            echo "→ Fix footprints before continuing. Use generate-footprint.py for custom packages."
-            exit 1
+        if ! FP_RESULT=$(python3 "$VALIDATE_SCRIPT" "$FILE_PATH" 2>&1); then
+            {
+                echo "$FP_RESULT"
+                echo "→ Fix footprints before continuing. Use generate-footprint.py for custom packages."
+            } >&2
+            exit 2
         fi
+        echo "$FP_RESULT"
     fi
 fi
 
