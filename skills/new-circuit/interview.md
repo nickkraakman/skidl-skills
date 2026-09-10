@@ -42,4 +42,9 @@ what still holds, and ask only about what changed.
    - **Receipt** — circuit name, question count, hard/soft constraint counts, open questions.
 3. `pipeline_state.json`: `circuit_name` (user's suggestion, else `unnamed_circuit`),
    `stage = "requirements"`, `requirements_complete = true`, `handoffs.requirements` and
-   `last_handoff` set.
+   `last_handoff` set, and **`use_cache`**. Set it to `false` when the user wants a blank
+   slate — "start fresh", "don't reuse other designs", or an evaluation run of the pipeline
+   itself — and `true` otherwise. With it `false`, `scripts/part-cache.py` neither reads nor
+   writes the cross-project datasheet/symbol cache, so no earlier design leaks into this
+   one. Don't ask about it separately; take it from how the user framed the request, and
+   record which you chose in the handoff's `## Decisions`.

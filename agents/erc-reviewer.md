@@ -39,8 +39,35 @@ back to `pipeline_state.json` and the circuit source, and say so in your report.
    (or the package directory in modular mode). Run this even when ERC is clean. Each missing
    footprint is a **HIGH** finding: give the script's close match, or recommend generating one
    with `scripts/generate-footprint.py`.
-5. Write `erc_report.md`: top line `"X errors, Y warnings, Z notes. Circuit is [PASS/FAIL]."`,
+5. **Go through the checklist below** — defects ERC cannot see, which is where your value
+   is. Start at these places rather than re-reading the whole design to find where to look.
+6. Write `erc_report.md`: top line `"X errors, Y warnings, Z notes. Circuit is [PASS/FAIL]."`,
    findings sorted by severity, then a summary table.
+
+## Checklist — defects that pass ERC
+
+Each of these reached a clean-ERC netlist in a measured run, and each would have produced
+a dead or out-of-spec board:
+
+- **Supply span vs absolute maximum.** For every IC, the rails its supply pins actually
+  connect to, compared with its abs-max *total* supply. An FDA rated 5.5 V was wired
+  across ±4.2 V (8.4 V).
+- **Signal level vs the receiver's rail.** Anything driving a pin powered from a lower rail
+  than the driver's. A 3.3 V buffer fed an ADC clock pin whose abs max is AVDD+0.3 = 3.3 V;
+  3.3 V logic drove a 1.8 V FPGA bank pin. Check pull-ups too: a pull-up to 3.3 V on a
+  1.8 V pin is the same fault.
+- **FPGA/MCU bank voltages.** Every signal's pin → bank → that bank's VCCIO net → the
+  signal's level. In-package memory can pin a bank's VCCIO (the GW1NR-9's PSRAM bank is
+  1.8 V only).
+- **Active filter topology.** For every op-amp/FDA filter, trace current into each
+  summing node. A capacitor meant to set a pole that sits in a branch carrying no current
+  (across a virtual-ground input, or leaving a summing node with one element) does
+  nothing, and the filter silently loses an order. Recompute the stopband against the
+  spec from the netlist values.
+- **Exposed pads.** Every QFN/LFCSP footprint's EP pad number has a pin and a net
+  (`rules/skidl-syntax.md` § Exposed pads).
+- **Reproducibility.** Run twice; the netlists may differ only in the `(date …)` line
+  (`rules/skidl-syntax.md` § Stable netlists). No `_1`-suffixed refdes.
 
 **PASS requires 0 errors *and* clean footprint validation.** A circuit with a missing
 footprint is never PASS, whatever the ERC count says — it will fail on KiCad import, after

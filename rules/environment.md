@@ -12,14 +12,20 @@ alwaysApply: true
 
 ## Running Circuits
 
+Run from the project root. `$PWD/symbols` holds symbols generated for parts the KiCad
+libraries lack (`⚠️ SYMBOL NEEDED` at sourcing); leaving it off the path makes those
+parts fail to load.
+
 Monolithic (single-file):
 ```bash
-KICAD9_SYMBOL_DIR="$KICAD_SYMBOL_DIR" .venv/bin/python circuits/<name>.py
+KICAD9_SYMBOL_DIR="$KICAD_SYMBOL_DIR:$PWD/symbols" .venv/bin/python circuits/<name>.py
 ```
 
-Modular (package):
+Modular (package) — **as a module**. The blocks use relative imports, so running
+`circuits/<name>/__main__.py` as a file fails with "attempted relative import with no
+known parent package":
 ```bash
-KICAD9_SYMBOL_DIR="$KICAD_SYMBOL_DIR" .venv/bin/python circuits/<name>/__main__.py
+KICAD9_SYMBOL_DIR="$KICAD_SYMBOL_DIR:$PWD/symbols" .venv/bin/python -m circuits.<name>
 ```
 
 ## KiCad Paths

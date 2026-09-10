@@ -36,8 +36,8 @@ gate — resume with `/new-circuit`.
 On top of that, you get:
 
 - 4 skills (`/new-circuit`, `/design-review`, `/find-part`, `erc-rules`)
-- 5 scripts
-- 4 hooks
+- 14 scripts (8 tools, 5 hook scripts, 1 shared module)
+- 4 hooks (all deterministic scripts — no model calls)
 - 6 rules
 
 ## Installation

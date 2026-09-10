@@ -34,7 +34,7 @@ artifacts matter, which is what keeps the whole design in one context.
 
 ## After writing the file
 
-1. Run it: `KICAD9_SYMBOL_DIR="$KICAD_SYMBOL_DIR" .venv/bin/python circuits/<circuit_name>.py`
+1. Run it: `KICAD9_SYMBOL_DIR="$KICAD_SYMBOL_DIR:$PWD/symbols" .venv/bin/python circuits/<circuit_name>.py`
    (paths per `rules/environment.md`).
 2. Fix every ERC error and re-run. **Three attempts, then stop.**
 3. The post-write hook already syntax-checks and footprint-validates each Write. If it

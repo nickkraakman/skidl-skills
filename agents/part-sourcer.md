@@ -21,7 +21,21 @@ which is exactly what makes a substitution safe or unsafe; `## Do not redo` is f
 **Exit:** `handoffs/03_sourcing.md`, `next_phase: 04_datasheets`, artifact
 `sourcing/sourced_bom.md`.
 
-## Per part
+## Batch first, then per-part exceptions
+
+Verify every part in a handful of calls, not one call per part — each call re-reads your
+whole context. Write the architect's MPN list to a file, then (tools and their rules: the
+find-part skill):
+
+1. **Stock, price, tier** — pcbparts MCP if connected, else one `stock-check.py --file`
+   call for all parts.
+2. **Symbols** — one `find-symbol.py --file` call for all active parts.
+3. **Footprints** — one `validate-footprints.py` call over all the footprint strings.
+
+Then work through only the exceptions — FAIL/WARN stock, `MISSING` symbols, footprints
+that don't resolve — using the per-part rules below.
+
+## Per part (exceptions)
 
 1. Start from the architect's recommended MPN.
 2. Confirm it with the find-part skill: in stock (>100 units), correct package and ratings,
@@ -33,13 +47,18 @@ which is exactly what makes a substitution safe or unsafe; `## Do not redo` is f
    are the single most common cause of a failed KiCad import three phases later. No standard
    footprint exists → mark the part `⚠️ CUSTOM FP NEEDED` and note the datasheet page with
    the mechanical drawing.
-4. Out of stock → take an alternative from the skill, then check it against the architect's
+4. No KiCad symbol (`find-symbol.py` reports `MISSING`) → mark the part
+   `⚠️ SYMBOL NEEDED` in the `KiCad symbol` column and name the datasheet section with the
+   pin table. The datasheet-librarian generates the symbol before coding starts; do not
+   substitute a different part just because it has a symbol.
+5. Out of stock → take an alternative from the skill, then check it against the architect's
    `## Decisions`. A cheaper in-stock part that violates a stated reason (quiescent current,
    package, AEC-Q100, voltage rating) is a sourcing *failure*, not a substitution. Document
    it as one.
 
 Write `sourcing/sourced_bom.md` with one row per ref designator:
-`Ref | MPN | LCSC# | Stock | Unit price | Package | Tier | KiCad footprint | Notes`.
+`Ref | MPN | LCSC# | Stock | Unit price | Package | Tier | KiCad symbol | KiCad footprint | Notes`.
+The `KiCad symbol` column is `Lib:Symbol` or `⚠️ SYMBOL NEEDED`.
 
 ## When a part cannot be sourced
 
@@ -76,7 +95,9 @@ Section content specific to this phase:
   magnetics, crystals) versus skippable passives, and any part whose pinout or application
   circuit a coder will genuinely need. If nothing needs one, say so — the driver skips the
   datasheet phase entirely.
-- **Carried forward** — `⚠️ CUSTOM FP NEEDED` parts, single-sourced parts, marginal stock
+- **Carried forward** — `⚠️ SYMBOL NEEDED` and `⚠️ CUSTOM FP NEEDED` parts (these go to
+  the datasheet-librarian as work, not to the architect as failures), single-sourced
+  parts, marginal stock
   (<500), and Extended-tier parts that add an assembly setup fee. These are the things that
   bite three phases later.
 - **Do not redo** — confirmed parts. The coder uses these MPNs, LCSC numbers, and footprint

@@ -30,37 +30,28 @@ and `handoffs/05_coding.md`, `next_phase: 06_erc`.
 
 ## `__main__.py`
 
-```python
-"""<Circuit Name> — assembled modular circuit."""
-from skidl import *
+Follow the template in `rules/skidl-syntax.md` § Cross-File SubCircuits: relative
+imports, every net from `net_plan.md` (UPPERCASE power, camelCase signals), then one call
+per block. Specifically:
 
-from .<block_id_1> import <function_name_1>
-from .<block_id_2> import <function_name_2>
-
-VIN = Net('VIN'); VIN.drive = POWER
-GND = Net('GND'); GND.drive = POWER
-# every net from net_plan.md — UPPERCASE power, camelCase signals
-
-<function_name_1>(vin=VIN, gnd=GND, ...)
-<function_name_2>(vin=VIN, v12=V12, gnd=GND, ...)
-
-if __name__ == '__main__':
-    ERC()
-    generate_netlist(file_='outputs/<circuit_name>.net')
-    generate_xml(file_='outputs/<circuit_name>_bom.xml')
-```
-
-Net names match `net_plan.md` exactly; keyword arguments match each block's declared
-signature exactly; every supply net gets `.drive = POWER`; imports are relative;
-`__init__.py` stays empty.
+- Net names match `net_plan.md` exactly; keyword arguments match each block's declared
+  signature exactly; every supply net gets `.drive = POWER`; `__init__.py` stays empty.
+- Every block call passes `tag='<block_id>'` (repeated blocks: `'<block_id>_ch1'`, …) and
+  `__main__` calls `_stabilize_tags()` before `ERC()` — § Stable netlists. Without these
+  the netlist changes on every run.
+- A block that appears more than once gets its instance argument (e.g. `ch=1`, `ch=2`)
+  so its refdes are deterministic.
 
 ## Run it
 
 ```bash
-KICAD9_SYMBOL_DIR="$KICAD_SYMBOL_DIR" .venv/bin/python circuits/<circuit_name>/__main__.py
+KICAD9_SYMBOL_DIR="$KICAD_SYMBOL_DIR:$PWD/symbols" .venv/bin/python -m circuits.<circuit_name>
 ```
 
-Capture the full ERC output, with the ref designator of every offending part.
+As a module from the project root, not as a file (`rules/environment.md`). Capture the
+full ERC output, with the ref designator of every offending part. Then run it a **second
+time** and diff the two netlists ignoring the `(date …)` line. Any other difference means
+tags are not stable. Fix that before handing off.
 
 ## Handoff — write it for the erc-reviewer
 

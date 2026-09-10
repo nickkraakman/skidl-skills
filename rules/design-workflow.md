@@ -37,8 +37,10 @@ a datasheet (all-passive designs), the driver records `datasheets: "skipped"` in
 Decided from the `## Block manifest` row count in `handoffs/02_architecture.md`:
 
 - **≤3 blocks → monolithic**: one `skidl-coder` → `circuits/<name>.py`
-- **>3 blocks → modular**: one `skidl-block-coder` per block **in parallel**, then
-  `skidl-assembler` → `circuits/<name>/__main__.py`
+- **>3 blocks → modular**: `skidl-block-coder` work orders — complex blocks alone,
+  simple blocks 2–3 per order — run **at most 3 at a time**, then `skidl-assembler` →
+  `circuits/<name>/__main__.py`. Grouping and the concurrency cap are in
+  `skills/new-circuit/SKILL.md` § Stage 5.
 
 ## Agents
 
@@ -74,15 +76,29 @@ Automatic, driven from the main thread:
 - **ERC failure** → back to the coder(s). Cap: 3 attempts per block, 9 total → ask the user.
 - **Coding escalation** (`pin_count_mismatch`, `unsupported_mode`, `fundamental_conflict`) →
   straight to `circuit-architect`, never a coder retry. Cap: 2 reworks → ask the user.
+- **A sub-agent killed mid-run** (rate/spend limit, or context exhaustion) is not a phase
+  failure and doesn't count against these caps. Check its on-disk handoff, then resume or
+  re-spawn narrowed, per `skills/new-circuit/SKILL.md` § Recovery.
 
 A re-invoked phase overwrites its handoff and bumps `revision:`, so no phase ever reads a
 stale one.
 
 ## Hooks (automatic)
 
-- **PreToolUse (Bash)** — blocks commands that delete or overwrite `datasheets/`,
-  `outputs/`, `circuits/`, or `sourcing/`
-- **PostToolUse (Write)** — syntax-checks every `circuits/**.py` and validates its footprint
-  strings; agents do not need to run the validator by hand after a Write
-- **SessionStart** — environment check + current pipeline status
-- **Stop** — warns if circuit code changed this session without a passing ERC
+All four are plain scripts — no model calls. The Bash guard fires on every Bash call (710
+in one measured run), so it has to be instant. Python hooks go through
+`scripts/run-hook.sh`, which execs the interpreter that `session-start.sh` resolved once.
+A pyenv/asdf shim measured 18× slower per call.
+
+- **PreToolUse (Bash)** — `guard-bash.py` blocks commands that would delete or overwrite an
+  **existing** file under `datasheets/`, `outputs/`, `circuits/`, or `sourcing/`. Creating
+  new files there is allowed. It parses the command text, so a write done inside a script
+  is out of its sight; edit circuit files with Write/Edit.
+- **PostToolUse (Write|Edit)** — syntax-checks every `circuits/**.py` and validates its
+  footprint strings; agents do not need to run the validator by hand after a Write or Edit
+- **SessionStart** — caches the interpreter path, writes the session-start marker, then
+  environment check + current pipeline status
+- **Stop** — `stop-check.py` warns (non-blocking `systemMessage`) when circuit code changed
+  this session and ERC hasn't verified it since. It warns rather than blocks: a blocking
+  Stop hook with a persistent condition forces Claude to continue indefinitely, and faking
+  an ERC pass is the easy way out of that loop.

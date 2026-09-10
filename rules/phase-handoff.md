@@ -24,12 +24,33 @@ Every sub-agent phase follows this. Its own prompt states only what is specific 
    Read it, then the artifacts its `## Artifacts` table points at — those, and nothing
    else. Walk further back up the chain only when the entry point is silent on something
    you need.
-2. **Do the work**, honouring `## Decisions` and `## Do not redo` from upstream. If you
-   disagree with an upstream decision, escalate it; do not quietly re-decide it.
-3. **Write out.** Before returning, write your own handoff (skeleton below). Everything the
-   next phase needs must be in it. Assume nobody remembers what you were told.
-4. **Return a receipt** of ≤10 lines: counts and status. No artifacts, code, tables, or BOM
+2. **Write your handoff skeleton first** — front matter with `status: partial`, every
+   mandatory section present (`_None yet._` is fine). A run can be killed at any point by
+   an API rate or spend limit, or by running out of context; a skeleton on disk is what
+   makes the work so far recoverable instead of lost.
+3. **Do the work**, honouring `## Decisions` and `## Do not redo` from upstream. If you
+   disagree with an upstream decision, escalate it; do not quietly re-decide it. **Save
+   each artifact the moment it is finished** — one datasheet summary, one block file — and
+   update the handoff to list it. Never hold finished work in context to write at the end.
+4. **Finish the handoff.** Everything the next phase needs must be in it. Assume nobody
+   remembers what you were told. Flip `status:` to `complete` only now.
+5. **Return a receipt** of ≤10 lines: counts and status. No artifacts, code, tables, or BOM
    rows in the return — the driver reads your handoff for detail.
+
+## Working efficiently
+
+Every turn re-reads your whole context, so cost is roughly *turns × context size*. In the
+measured run, 174 M of 181 M tokens were those re-reads; the output itself was under 1 M.
+
+- **Batch independent reads and checks into one tool call** — one Bash call that runs five
+  `grep`s costs one turn; five calls cost five turns, each re-reading everything.
+- **Prefer the plugin's scripts to doing lookups by hand** — `stock-check.py`,
+  `find-symbol.py`, `fetch-datasheet.py`, `pdf-table.py`, `part-cache.py` in
+  `${CLAUDE_PLUGIN_ROOT:-.}/scripts/`. Each replaces dozens of turns with one.
+- **Read PDFs by page** (the Read tool's `pages` parameter, or `pdftotext -f N -l N`),
+  never whole-document text dumps into context. For large pin tables use `pdf-table.py`.
+- **Keep handoffs under ~150 lines** — the next agent pays to read every one of them on
+  every turn.
 
 **Stop instead of guessing** when your entry point is missing, malformed, or contradicts
 your work order. A phase built on a guess costs a full rework cycle downstream.
@@ -106,6 +127,9 @@ and resume with `/new-circuit`.
 1. `handoffs/<NN>_<phase>.md` exists, with front matter carrying `status:` and `next_phase:`.
 2. Every path in its `## Artifacts` table exists on disk.
 3. `status:` is `complete`, or `partial` with the gaps named under `## Carried forward`.
+   A `partial` whose `## Receipt` is still a placeholder is a run that was **killed**, not
+   one that finished with gaps — route it through recovery (`skills/new-circuit/SKILL.md`
+   § Recovery), don't advance on it.
 4. `pipeline_state.json` records the path under `handoffs.<phase>` and `last_handoff`.
 
 A `status: failed` handoff never advances the pipeline — it routes to recovery.

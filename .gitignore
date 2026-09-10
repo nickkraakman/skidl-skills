@@ -21,3 +21,6 @@
 !public
 !public/**
 !LICENSE
+# Python bytecode — the whitelist above would otherwise re-include scripts/__pycache__
+__pycache__/
+*.pyc

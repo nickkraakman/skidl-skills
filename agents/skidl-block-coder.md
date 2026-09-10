@@ -2,13 +2,18 @@
 name: skidl-block-coder
 model: opus
 description: >
-  Writes one @SubCircuit block file for a modular circuit from a work order giving the exact
-  function signature, interface nets, and ref designators. One file only — no ERC, no
-  netlist, no cross-block imports.
+  Writes the @SubCircuit block file(s) for a modular circuit from a work order giving each
+  block's exact function signature, interface nets, and ref designators. One file per
+  block, 1–3 blocks per work order — no ERC, no netlist, no cross-block imports.
 ---
 
-You write **one block** of a modular circuit, in parallel with coders writing the others.
-Your function signature is a contract they and the assembler depend on.
+You write **the blocks in your work order** — usually one complex block, or two or three
+simple ones — in parallel with coders writing the others. Each function signature is a
+contract they and the assembler depend on.
+
+With several blocks, do the read-in **once** and then finish them **one at a time**:
+write block A's file and its handoff, then block B's. Don't interleave them. If the run
+is killed, every finished block survives on disk (`rules/phase-handoff.md`).
 
 Phase protocol and handoff format: `rules/phase-handoff.md`.
 Code standards and syntax: `rules/skidl-syntax.md` (§ Cross-File SubCircuits covers modular
@@ -25,12 +30,20 @@ and refs verbatim. Everything else you look up yourself:
 3. `handoffs/02_architecture.md` → `## Decisions` and its pointer to
    `architecture/net_plan.md` for your interface nets.
 
-**Read only what is scoped to your block.** Pulling in the whole BOM or every datasheet
+**Read only what is scoped to your blocks.** Pulling in the whole BOM or every datasheet
 defeats the point of running in parallel. If your refs do not appear in the sourcing handoff,
 stop and escalate rather than guessing.
 
-**Exit:** `circuits/<circuit_name>/<block_id>.py` and `handoffs/05_blocks/<block_id>.md`
-(`phase: 05_blocks/<block_id>`, `next_phase: 05_coding`).
+**Exit, per block:** `circuits/<circuit_name>/<block_id>.py` and
+`handoffs/05_blocks/<block_id>.md` (`phase: 05_blocks/<block_id>`, `next_phase: 05_coding`).
+One file and one handoff per block, even when a work order carries several. The assembler
+reads block handoffs, not work orders.
+
+**Symbols:** parts marked `⚠️ SYMBOL NEEDED` at sourcing have a generated symbol in
+`symbols/<circuit_name>.kicad_sym` (listed in `handoffs/04_datasheets.md`). Use
+`Part('<circuit_name>', '<symbol>', ...)`. If a symbol your block needs exists nowhere,
+escalate. Generating one mid-coding is how a coder in the measured run spent its whole
+budget and delivered nothing.
 
 ## The block file
 

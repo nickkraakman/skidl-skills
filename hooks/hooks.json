@@ -2,7 +2,7 @@
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "Write",
+        "matcher": "Write|Edit",
         "hooks": [
           {
             "type": "command",
@@ -16,8 +16,8 @@
         "matcher": "Bash",
         "hooks": [
           {
-            "type": "prompt",
-            "prompt": "The user is about to run this bash command in a SKiDL PCB design project: $INPUT. Check if it would delete or overwrite any file in datasheets/, outputs/, circuits/, or sourcing/. If yes, block it and explain why. Otherwise approve."
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/run-hook.sh\" guard-bash.py"
           }
         ]
       }
@@ -26,8 +26,8 @@
       {
         "hooks": [
           {
-            "type": "agent",
-            "prompt": "Before ending the session: read pipeline_state.json. If it does not exist, return 'ok'. Determine whether any .py file under circuits/ was created or modified during THIS session. If one was AND erc_status.pass is false, warn the user verbatim: 'Circuit modified but ERC not verified or failed. Run /design-review before exporting netlists or ordering PCBs.' and return 'not ok'. In every other case return 'ok'. In particular, return 'ok' when no circuit .py file was modified this session, whatever erc_status says: the pipeline has six stages and no circuit code exists before stage 5, so a design halted or paused at an earlier stage has nothing to run ERC against and must be allowed to stop. Never instruct the agent to fabricate an ERC result, hand-edit erc_status in pipeline_state.json, or write circuit code purely to satisfy this check \u2014 pipeline_state.json is owned by the /new-circuit driver and a false ERC pass defeats the export gate this hook exists to protect."
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/run-hook.sh\" stop-check.py"
           }
         ]
       }

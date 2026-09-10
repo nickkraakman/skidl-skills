@@ -96,31 +96,47 @@ Count the `## Block manifest` rows in `handoffs/02_architecture.md`. Set `coding
 
    A missing or incomplete table is a gate failure for that phase, not a reason to open the
    artifact.
-3. Spawn one `skidl-block-coder` per block **in parallel** (`run_in_background: true`), each
-   with a pointer work order — the signature and ref designators are the only inline data,
-   because they are the block's contract:
+3. **Group blocks into work orders.** Every coder pays a fixed read-in (rules, three
+   handoffs, datasheet summaries) before writing a line, so a 3-part block like `aux_io`
+   costs nearly as much as the FPGA block. Put each **complex** block — analog front end,
+   ADC/FPGA/MCU, anything with a keystone IC — in its own work order. Pack **simple**
+   blocks (connectors, protection, LEDs, straightforward regulators) **2–3 to a work
+   order**. Target ≤ 4–5 work orders for a typical design.
+4. **Spawn at most 3 coders at a time** (`run_in_background: true`); start the next as one
+   reports. In the measured run, 9 parallel coders tripped the account's spend limit
+   together and all died, delivering 4 of 9 files for a third of the run's subagent cost.
+   Three concurrent coders is the throughput/risk balance. Each work order is a pointer —
+   the signatures and ref designators are the only inline data, because they are the
+   blocks' contract:
 
    ```
    Read `handoffs/04_datasheets.md` first, then only the artifacts it points at for your
-   block. Follow `rules/phase-handoff.md`.
-   Circuit: <circuit_name>.  Block: <block_id> — <block_name>.
-   Function signature (verbatim): <function_signature>
-   Interface nets: <interface_nets>
-   Your parts (ref designators only): <parts>
-   Output file: circuits/<circuit_name>/<block_id>.py
-   Your handoff output: handoffs/05_blocks/<block_id>.md
+   blocks. Follow `rules/phase-handoff.md`.
+   Circuit: <circuit_name>.
+   Block: <block_id> — <block_name>
+     Function signature (verbatim): <function_signature>
+     Interface nets: <interface_nets>
+     Your parts (ref designators only): <parts>
+     Output file: circuits/<circuit_name>/<block_id>.py
+     Your handoff output: handoffs/05_blocks/<block_id>.md
+   [Block: … repeated for each block in this work order]
    ```
-4. When all blocks report, spawn `skidl-assembler` pointed at `handoffs/05_blocks/*.md` —
+5. When all blocks report, spawn `skidl-assembler` pointed at `handoffs/05_blocks/*.md` —
    those handoffs, not the architecture, carry each block's **final** signature.
 
 ## Recovery
 
 Caps and routing are in `rules/design-workflow.md` § Recovery loops. Operationally:
 
-- **Sourcing `partial`/`failed`** → do not advance to datasheets. Re-invoke
-  `circuit-architect` pointed at `handoffs/03_sourcing.md` with the instruction to
-  substitute the failed parts and rewrite `handoffs/02_architecture.md` with `revision:`
-  bumped. Then re-run sourcing. Count in `sourcing_escalation_count`.
+- **Sourcing `failed`, or `partial` with entries in `sourcing/sourcing_failures.md`** →
+  do not advance to datasheets. Re-invoke `circuit-architect` pointed at
+  `handoffs/03_sourcing.md` with the instruction to substitute the failed parts and
+  rewrite `handoffs/02_architecture.md` with `revision:` bumped. Then re-run sourcing.
+  Count in `sourcing_escalation_count`. A `partial` whose gaps are all **downstream
+  work** — footprints to confirm, custom footprints or symbols to build, values to
+  compute from a datasheet — is not a sourcing failure: every part is sourced, and the
+  architect has nothing to substitute. It passes the gate (gaps named under
+  `## Carried forward`) and advances, with those gaps named in the datasheet work order.
 - **Coding escalation** (`escalation_reason` in the coding handoff) → straight to
   `circuit-architect`; never retry the coder. Count in `architecture_rework_count`.
 - **ERC still failing after the coder's 3 attempts** → read `## Carried forward` in
@@ -129,6 +145,24 @@ Caps and routing are in `rules/design-workflow.md` § Recovery loops. Operationa
 - **Modular ERC failure** → attribute each error to a block by mapping its ref designators
   through `block_manifest[].parts`: one block's fault → re-spawn that block coder only;
   inter-block wiring → re-spawn the assembler; pin or topology conflict → architect.
+
+**When a sub-agent dies instead of finishing** — the task notification says `failed`, or
+its result is a mid-sentence fragment rather than a receipt:
+
+1. **Check the disk before anything else.** Read its handoff (written first, per
+   `rules/phase-handoff.md`) and list its artifacts. A kill after real progress is a
+   resume, not a restart.
+2. **API rate or spend limit** (HTTP 429, "spend limit", "session limit resets <time>"):
+   re-spawning immediately just dies again. Wait for the stated reset, then resume **one
+   agent at a time** — never a parallel burst, which is what trips the limit.
+3. **Context exhaustion.** The signature: resuming it returns the *same* result text at
+   nearly the same token count (~200 k) with no new files on disk — each resume replays
+   the whole transcript and dies at the same spot. **Never resume such an agent again.**
+   Spawn a fresh one whose work order lists what is already on disk as *done — do not
+   redo*, and narrows the scope to what remains.
+4. Do not do the sub-agent's work in the driver thread unless no sub-agent can run at all,
+   and then say so to the user. The driver's context is the most expensive in the
+   pipeline — every turn re-reads everything the conversation has accumulated.
 
 At any cap, halt and hand the user a consolidated diagnostic. Never export a netlist, BOM,
 or XML until phase 6 reports 0 ERC errors **and** valid footprints.
