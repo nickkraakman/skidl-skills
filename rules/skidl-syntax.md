@@ -17,6 +17,11 @@ alwaysApply: false
 - SKiDL slices `[2:4]` are **inclusive on both ends** (unlike Python)
 - Group functional blocks into `@SubCircuit` decorated functions with docstrings
 - Use `TEMPLATE` copies for repeated passives; never duplicate Part definitions
+- Every `@SubCircuit` gets a docstring: purpose, inputs/outputs, assumptions
+- Comment each section with the architecture block or net-plan row it implements
+- Decoupling: 100 nF + 10 µF per IC VCC pin, named `C_DECOUP_<IC_REF>`
+- Take MPNs, values, and footprint strings from `sourcing/sourced_bom.md` verbatim —
+  never invent a footprint and never hard-code a value that belongs in the BOM
 
 # SKiDL Syntax Reference
  
@@ -134,7 +139,7 @@ if __name__ == '__main__':
 Key rules for modular blocks:
 - Block files: only `from skidl import *`, no cross-block imports
 - No `ERC()`, `generate_netlist()`, or `__main__` in block files
-- Function signature is dictated by the orchestrator's block manifest
+- Function signature is dictated by the block manifest in `handoffs/02_architecture.md`
 - Ref designators are pre-assigned per block (no collisions)
 - Assembly file (`__main__.py`) creates all nets, calls all blocks, runs ERC
 

@@ -11,11 +11,14 @@ description: >-
 
 # Find Part
 
+This skill is the single source of truth for part-lookup tools and sourcing rules —
+the architect and part-sourcer invoke it rather than carrying their own copies.
+
 ## When to use
 - Selecting components for a new circuit BOM
 - Verifying stock, pricing, or lifecycle of a candidate MPN
 - Retrieving a KiCad symbol/footprint for a specific part
-- Invoked via `/skidl-ee:find-part` or called by agents (part-sourcer, orchestrator)
+- Invoked via `/find-part`, or by the circuit-architect and part-sourcer agents
 
 ## Procedure
 

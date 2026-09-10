@@ -15,6 +15,7 @@
     "pass": false,
     "report_path": null
   },
+  "review_status": null,
   "sourced_bom_version": null,
   "last_modified_circuit": null,
   "coding_mode": null,
