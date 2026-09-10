@@ -172,7 +172,10 @@ make it reproducible:
 - Call `_stabilize_tags()` (template above) before `ERC()`. It gives each untagged part
   its refdes as its tag.
 
-Regenerated netlists then differ only in the `(date …)` header line.
+Two runs of unchanged code then produce netlists that differ only in the `(date …)`
+header line. Editing a block file also shifts the `SKiDL Line` field (source file:line)
+of every part defined below the edit. That is metadata: component UUIDs, values and
+connectivity are unchanged, and KiCad keeps placement.
 
 ## Exposed pads
 
