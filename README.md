@@ -26,7 +26,7 @@ directly. The phases that don't need you run as sub-agents:
 2. **Part Sourcer** — sources in-stock parts from suppliers and retrieves KiCad footprints
 3. **Datasheet Librarian** — gathers specs and datasheets for the significant parts
 4. **SKiDL Coder** — writes the circuit code for simple circuits (≤3 blocks)
-5. **SKiDL Block Coder** — writes one sub-circuit of a complex circuit; runs in parallel with the others
+5. **SKiDL Block Coder** — writes one sub-circuit of a complex circuit; one work order at a time
 6. **SKiDL Assembler** — wires completed sub-circuits into a runnable circuit package
 7. **ERC Reviewer** — the independent gate: runs ERC, classifies every message, produces a PASS/FAIL report
 

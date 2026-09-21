@@ -31,6 +31,13 @@ whose Vcc, pinout, timing, or SOA is not obvious from the BOM line.
 any part the MCP data already fully specifies. Never download a datasheet for a part
 identified only by value ("100nF", "10k").
 
+**Keystone parts — a different standard.** A part is *keystone* if `handoffs/03_sourcing.md`
+calls it critical-path, or if it is the IC a block is built around: the converter, the FPGA
+or MCU, the interface bridge, the regulator that sets a rail, the amplifier in the signal
+path. For these the summary is not enough. Downstream phases compute values, strap pins and
+pick polarities from what you write, and none of them can tell an assumption from a fact
+unless you label it.
+
 ## Pass 0 — the cache
 
 Before any lookup: `python3 ${CLAUDE_PLUGIN_ROOT:-.}/scripts/part-cache.py get <every covered MPN>`. A `HIT` restores
@@ -64,15 +71,30 @@ which is what forced the run's `_real.pdf` / `_try2.pdf` side names.
 
 ## Budgets — these are hard limits, not guidance
 
+**Ordinary parts:**
+
 - **2 URL attempts per part.** MCP's datasheet field first, then one fallback from the
   manufacturer page or a web search. Both fail → skip the PDF; the summary is enough.
 - **3 MCP/web calls total** to find one part's datasheet URL.
-- Never retry the same URL with different headers or user agents, never construct or guess a
-  datasheet URL, never re-download a PDF that already exists and is valid.
 
-These budgets exist because datasheet hunting is where this pipeline burns the most time for
-the least design value. A missing PDF costs almost nothing; a missing summary costs the
-coder its pin names.
+**Keystone parts — 4 URL attempts, 6 calls**, and a failure is a reportable event rather
+than a shrug: the MCP datasheet field, the manufacturer's product page, the manufacturer's
+own document server, then one web search. Still nothing → the part goes under
+`## Unverified keystone facts` and the handoff's `status:` becomes `partial`.
+
+Always: never retry the same URL with different headers or user agents, never construct or
+guess a datasheet URL, never re-download a PDF that already exists and is valid.
+
+Datasheet hunting burns the most time for the least *immediate* value, which is why ordinary
+parts get a tight leash. Keystone parts are the opposite trade. In the measured dual-ADC
+run, 7 of 19 parts finished with no PDF; three were keystone, and each hid one fact a later
+phase had to find the expensive way — an EEPROM the USB bridge explicitly cannot use, a load
+switch whose gate could not be turned off by the logic driving it, and a regulator whose
+feedback reference was guessed. Repairing those three cost ≈1 M tokens of
+architect + sourcer + coder + re-gate rework, about 35 % of that run's total, against maybe
+15 k tokens to have read the PDFs here. **A missing keystone PDF is the most expensive thing
+this phase can produce. A missing summary is still worse — it costs the coder its pin
+names — but neither is something to pass over quietly.**
 
 ## Large pin tables — script, don't read
 
@@ -129,6 +151,26 @@ the `kipart` MCP tool into `symbols/<circuit_name>.kicad_sym`. Then:
 Pin names go in exactly as the datasheet spells them — the coder passes them straight to
 SKiDL, where a renamed pin is a silent failure.
 
+For a **keystone part**, add one more block naming the facts downstream phases will build
+on, each labelled with where it came from:
+
+```markdown
+## Load-bearing facts
+| Fact | Value | Source |
+|------|-------|--------|
+| Feedback reference VFB | 0.600 V ±1.5 % | datasheet p.5, electrical table — **verified** |
+| Minimum clock rate | 20 MHz (PLL enabled) | datasheet p.7 — **verified** |
+| Enable polarity | active-low, GND-referenced | **UNVERIFIED** — family convention only |
+| Config memory compatibility | 16-bit org., 93LC56B class | datasheet §4 — **verified** |
+```
+
+**"Verified" means you read it in a document for this exact part number.** A family
+convention, an EasyEDA field, a reference-design schematic, or a similar part's datasheet is
+not verification — label those UNVERIFIED and say what they actually are. In the measured
+run an EasyEDA pinout mislabelled an FPGA supply pin and a KiCad symbol's pin *names*
+contradicted the manufacturer's own pinning table; both were caught only because somebody
+went to a primary source.
+
 ## Handoff — write it for the coders
 
 Add a **`## Summaries by block`** table so the driver can scope block work orders without
@@ -139,6 +181,21 @@ opening a summary. Take the block/ref mapping from `handoffs/03_sourcing.md` →
 |---|---|
 | `buck_48v_to_12v` | `datasheets/TPS62840DLCR_SUMMARY.md` |
 
+### `## Unverified keystone facts`
+
+**Mandatory section. Write `_None — every keystone fact is verified from a primary source._`
+when that is true; never delete it.** One row per fact a downstream phase will rely on that
+you could not confirm from a document for this exact part:
+
+| Part | Fact | Best available answer | What would close it |
+|---|---|---|---|
+| `SY8089A1AAC` | Feedback reference VFB | 0.6 V (family convention) | Silergy datasheet, electrical table |
+
+Any row here forces `status: partial`. The driver does not advance a keystone gap silently
+(`skills/new-circuit/SKILL.md` § Recovery): it either sends you back for that one fact or
+writes it into the block coder's work order as an open question, never as an assumption to
+build on.
+
 Section content specific to this phase:
 
 - **Decisions** — parts you deliberately skipped and why; any part where MCP data
@@ -148,8 +205,9 @@ Section content specific to this phase:
   highest-value section you write.
 - **Carried forward** — parts with no datasheet obtained, so the coder knows where it is
   working blind; mechanical dimensions captured for custom-footprint parts, with page number.
-- **Receipt** — counts: with PDF, summary-only, skipped, failed; cache hits; symbols
-  generated.
+  Keystone gaps go in `## Unverified keystone facts` as well, not only here.
+- **Receipt** — counts: with PDF, summary-only, skipped, failed; **keystone parts with a PDF
+  vs without**; unverified keystone facts; cache hits; symbols generated.
 
 ## Publish to the cache
 

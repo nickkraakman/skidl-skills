@@ -54,6 +54,44 @@ real stock and tier data is what makes `ic_selection.md` useful to the sourcer. 
 *right* part, not the first adequate one: compare the candidates on the specs the
 requirements actually constrain, and say in one line why the loser lost.
 
+## Check your own arithmetic before you write it down
+
+Every number here becomes a part somebody solders. Nothing downstream re-derives it: the
+sourcer buys what you name, the coder wires what you drew, and **ERC cannot see a filter of
+the wrong order or a transistor that never turns off** — a netlist can be perfectly legal
+and still not do the job. Recompute each numeric claim from the exact values you are
+specifying and put the working in the artifact, one line, `inputs → result`, so the next
+reader can check it instead of trusting it.
+
+Claims that must carry their arithmetic:
+
+- **Filter order and response.** Count *nodes*, not capacitors: two capacitors sharing a
+  node behind the same series resistor are **one** pole, not two. State the −3 dB frequency,
+  the droop at the highest in-band frequency, and the attenuation at the alias edge, each
+  computed from the R and C values you are actually specifying. The measured run shipped a
+  "3rd-order" front end into code that was 2nd-order and 4.5 dB down at 4 MHz, because the
+  two caps shared a node; the ERC gate passed it, and it cost a full architecture rework.
+- **Any divider.** Compute the output from the two real E-series values, not the ideal
+  ratio, and say which end is top and which is bottom (the measured run's net plan had a
+  0.95 ratio written as 0.05). For a regulator's feedback divider use that regulator's
+  **own** VREF from its datasheet — never the family convention. A wrong VREF is how a
+  3.3 V rail comes up at 4.4 V into 3.3 V parts.
+- **Every gate, enable and reset drive.** Compute the real Vgs or VIH/VIL from the driving
+  signal's voltage *and* the driven pin's reference — a P-FET's threshold is measured
+  against its source rail, not ground — then check **both** states, on and off, at **both**
+  ends of the threshold spec, and check polarity against the driving signal's polarity. The
+  measured run specified a load switch that a 3.3 V logic output could not turn off.
+- **Rails, depths and budgets.** Current per rail against the supply's ceiling, memory depth
+  against the required capture, bus bandwidth against the required throughput, clock jitter
+  against the required ENOB.
+
+Do not specify a resistor or capacitor value that is not a real E-series value — a value
+that cannot be bought is a sourcing failure you caused.
+
+When a claim cannot be settled because a keystone fact is unverified (phase 4 lists those
+under `## Unverified keystone facts`), state the assumption you proceeded on in
+`## Carried forward`. An assumption stated is a risk; an assumption implied is a rework.
+
 ## Handoff — write it for the part-sourcer
 
 Beyond the standard six sections, this handoff carries two tables nobody else can produce.

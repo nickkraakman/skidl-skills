@@ -102,12 +102,19 @@ Count the `## Block manifest` rows in `handoffs/02_architecture.md`. Set `coding
    ADC/FPGA/MCU, anything with a keystone IC — in its own work order. Pack **simple**
    blocks (connectors, protection, LEDs, straightforward regulators) **2–3 to a work
    order**. Target ≤ 4–5 work orders for a typical design.
-4. **Spawn at most 3 coders at a time** (`run_in_background: true`); start the next as one
-   reports. In the measured run, 9 parallel coders tripped the account's spend limit
-   together and all died, delivering 4 of 9 files for a third of the run's subagent cost.
-   Three concurrent coders is the throughput/risk balance. Each work order is a pointer —
-   the signatures and ref designators are the only inline data, because they are the
-   blocks' contract:
+4. **Dispatch coders one at a time** (`run_in_background: true`), starting the next when
+   the previous reports. **Two** concurrently is the ceiling, and only when the user has
+   said throughput matters more than cost; never three or more. Two measured runs make the
+   case: 9 parallel coders tripped the account's spend limit together and died together,
+   delivering 4 of 9 files for a third of that run's subagent cost; a later run with 3
+   parallel opus coders died the same way, and the one that had not yet written a file had
+   to restart from zero. Concurrency buys no discount — every coder pays the same read-in
+   whenever it runs — it only concentrates the burn, and a limit that fires takes every
+   agent in flight with it. Sequential dispatch also lets each finished handoff inform the
+   next work order: in that run the `usb_bridge` coder found a ref designator that sourcing
+   had filed under `fpga_core`, and the next work order could simply say so. Each work order
+   is a pointer — the signatures and ref designators are the only inline data, because they
+   are the blocks' contract:
 
    ```
    Read `handoffs/04_datasheets.md` first, then only the artifacts it points at for your
@@ -117,10 +124,15 @@ Count the `## Block manifest` rows in `handoffs/02_architecture.md`. Set `coding
      Function signature (verbatim): <function_signature>
      Interface nets: <interface_nets>
      Your parts (ref designators only): <parts>
+     Unverified keystone facts for this block: <part — fact — assumption to proceed on>
      Output file: circuits/<circuit_name>/<block_id>.py
      Your handoff output: handoffs/05_blocks/<block_id>.md
    [Block: … repeated for each block in this work order]
    ```
+
+   The `Unverified keystone facts` line carries phase 4's open questions (write `none` when
+   there are none). A coder that is told a fact is unverified writes the assumption into its
+   handoff; one that is handed the same number bare builds on it silently.
 5. When all blocks report, spawn `skidl-assembler` pointed at `handoffs/05_blocks/*.md` —
    those handoffs, not the architecture, carry each block's **final** signature.
 
@@ -137,6 +149,15 @@ Caps and routing are in `rules/design-workflow.md` § Recovery loops. Operationa
   compute from a datasheet — is not a sourcing failure: every part is sourced, and the
   architect has nothing to substitute. It passes the gate (gaps named under
   `## Carried forward`) and advances, with those gaps named in the datasheet work order.
+- **Datasheets `partial` with rows under `## Unverified keystone facts`** → disposition
+  every row *before* you write any block work order, and say which way you went. Either
+  (a) re-invoke `datasheet-librarian` for that one fact — *"one part, one fact, do not redo
+  the phase"* — or (b) carry it into the block coder's work order as an **open question with
+  the assumption named**, never as a settled value. A fact that decides a part's
+  compatibility with another part, a rail's voltage, or a pin's polarity is always (a):
+  those three are what cost the measured run ≈1 M tokens of rework when they were left to
+  phase 5 and 6 to discover.
+
 - **Coding escalation** (`escalation_reason` in the coding handoff) → straight to
   `circuit-architect`; never retry the coder. Count in `architecture_rework_count`.
 - **ERC still failing after the coder's 3 attempts** → read `## Carried forward` in
@@ -152,9 +173,27 @@ its result is a mid-sentence fragment rather than a receipt:
 1. **Check the disk before anything else.** Read its handoff (written first, per
    `rules/phase-handoff.md`) and list its artifacts. A kill after real progress is a
    resume, not a restart.
-2. **API rate or spend limit** (HTTP 429, "spend limit", "session limit resets <time>"):
-   re-spawning immediately just dies again. Wait for the stated reset, then resume **one
-   agent at a time** — never a parallel burst, which is what trips the limit.
+2. **API rate or spend limit** (HTTP 429, "spend limit", "session limit resets <time>").
+   Re-spawning immediately just dies again — but **parking the pipeline on the user is
+   worse**. In the measured run two such kills cost ~17 h of wall clock, and ~10 h of that
+   was the limit already reset with the driver idle, waiting for someone to type "keep
+   going". Wait it out yourself:
+
+   a. Read the reset time out of the error text and record it in `pipeline_state.json` as
+      `blocked_until` (ISO-8601), so a `/clear` or a fresh session still knows why nothing
+      is running.
+   b. Sleep until that time **plus 5 minutes** without ending your turn. Foreground `sleep`
+      is blocked, so use a **background** Bash call — `sleep <seconds>` with
+      `run_in_background: true` — whose exit re-invokes you, or the equivalent wait/monitor
+      facility your harness offers. Compute the seconds from the clock; do not guess, and do
+      not poll in a loop.
+   c. On waking, clear `blocked_until` and resume **one agent at a time** per step 1 — disk
+      first, because a kill after real progress is a resume, not a restart. Never restart
+      with a parallel burst; that is what tripped the limit.
+   d. Stop and hand it to the user only when the limit states **no reset time**, names a
+      *monthly* ceiling that will not clear inside this session, or fires a second time on
+      the same agent after a wait. Then give a diagnostic: what is done, what is pending,
+      and when it can restart.
 3. **Context exhaustion.** The signature: resuming it returns the *same* result text at
    nearly the same token count (~200 k) with no new files on disk — each resume replays
    the whole transcript and dies at the same spot. **Never resume such an agent again.**
@@ -176,5 +215,9 @@ say:
 - A phase whose `handoffs.<phase>` entry is `null` has **not** passed its gate, whatever any
   `*_complete` flag says. `last_handoff` is the resume point and must always match the most
   recently gated phase. A skipped datasheet phase records the string `"skipped"`.
+- `blocked_until` is set **only** while waiting out an API rate or spend limit (§ Recovery
+  step 2) and cleared the moment work resumes. A non-null `blocked_until` on a resume means
+  the pipeline is mid-stall, not mid-failure: if the time has passed, resume the named
+  agents; if not, wait out the remainder rather than asking the user.
 - Each `block_manifest` entry: `block_id`, `block_name`, `filename`, `interface_nets`,
   `parts`, `status` (`pending|in_progress|syntax_ok|erc_fail|done`), `erc_errors_attributed`.

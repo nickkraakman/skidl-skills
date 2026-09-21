@@ -1,5 +1,5 @@
 {
-  "version": "5.0",
+  "version": "5.1",
   "circuit_name": "unnamed",
   "stage": "initial",
   "last_updated": "",
@@ -20,6 +20,7 @@
   "last_modified_circuit": null,
   "coding_mode": null,
   "use_cache": true,
+  "blocked_until": null,
   "block_manifest": [],
   "sourcing_escalation_count": 0,
   "erc_iteration_count": 0,

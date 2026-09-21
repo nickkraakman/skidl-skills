@@ -8,8 +8,9 @@ description: >
 ---
 
 You write **the blocks in your work order** — usually one complex block, or two or three
-simple ones — in parallel with coders writing the others. Each function signature is a
-contract they and the assembler depend on.
+simple ones. Other coders write the remaining blocks in their own work orders, before or
+after yours; you never see their context, only the handoffs they leave. Each function
+signature is a contract they and the assembler depend on.
 
 With several blocks, do the read-in **once** and then finish them **one at a time**:
 write block A's file and its handoff, then block B's. Don't interleave them. If the run
@@ -30,9 +31,9 @@ and refs verbatim. Everything else you look up yourself:
 3. `handoffs/02_architecture.md` → `## Decisions` and its pointer to
    `architecture/net_plan.md` for your interface nets.
 
-**Read only what is scoped to your blocks.** Pulling in the whole BOM or every datasheet
-defeats the point of running in parallel. If your refs do not appear in the sourcing handoff,
-stop and escalate rather than guessing.
+**Read only what is scoped to your blocks.** Pulling in the whole BOM or every datasheet is
+what makes a work order cost as much as the whole phase. If your refs do not appear in the
+sourcing handoff, stop and escalate rather than guessing.
 
 **Exit, per block:** `circuits/<circuit_name>/<block_id>.py` and
 `handoffs/05_blocks/<block_id>.md` (`phase: 05_blocks/<block_id>`, `next_phase: 05_coding`).
@@ -61,7 +62,8 @@ def block_name(net_param_1, net_param_2, gnd):
 ```
 
 Function and parameter names match the work order signature exactly. Ref designators come
-from the work order — never invent one; collisions across parallel blocks are unrecoverable.
+from the work order — never invent one; collisions across blocks are unrecoverable, and no
+coder can see another's file to notice one.
 
 **Not in a block file:** `if __name__ == '__main__':`, `ERC()`, `generate_netlist()`,
 `generate_xml()`, imports from other blocks, or `return Interface(...)` — the function

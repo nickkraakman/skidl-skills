@@ -38,8 +38,8 @@ Decided from the `## Block manifest` row count in `handoffs/02_architecture.md`:
 
 - **≤3 blocks → monolithic**: one `skidl-coder` → `circuits/<name>.py`
 - **>3 blocks → modular**: `skidl-block-coder` work orders — complex blocks alone,
-  simple blocks 2–3 per order — run **at most 3 at a time**, then `skidl-assembler` →
-  `circuits/<name>/__main__.py`. Grouping and the concurrency cap are in
+  simple blocks 2–3 per order — dispatched **one at a time**, then `skidl-assembler` →
+  `circuits/<name>/__main__.py`. Grouping and the dispatch rule are in
   `skills/new-circuit/SKILL.md` § Stage 5.
 
 ## Agents
@@ -78,7 +78,8 @@ Automatic, driven from the main thread:
   straight to `circuit-architect`, never a coder retry. Cap: 2 reworks → ask the user.
 - **A sub-agent killed mid-run** (rate/spend limit, or context exhaustion) is not a phase
   failure and doesn't count against these caps. Check its on-disk handoff, then resume or
-  re-spawn narrowed, per `skills/new-circuit/SKILL.md` § Recovery.
+  re-spawn narrowed, per `skills/new-circuit/SKILL.md` § Recovery — which waits out a stated
+  limit reset on its own rather than handing the stall to the user.
 
 A re-invoked phase overwrites its handoff and bumps `revision:`, so no phase ever reads a
 stale one.
