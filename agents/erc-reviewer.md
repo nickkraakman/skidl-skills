@@ -39,9 +39,21 @@ back to `pipeline_state.json` and the circuit source, and say so in your report.
    (or the package directory in modular mode). Run this even when ERC is clean. Each missing
    footprint is a **HIGH** finding: give the script's close match, or recommend generating one
    with `scripts/generate-footprint.py`.
-5. **Go through the checklist below** — defects ERC cannot see, which is where your value
+
+   **A green run here is not a footprint gate pass, and must not be reported as one.** The
+   script checks that a library and a `.kicad_mod` exist — nothing about the package variant
+   the sourced MPN actually ships in. Two such defects passed it green in the measured run
+   (a 208-mil SOIC-8 part on a 150-mil land pattern; a SOD-923 part on SOD-523), both with
+   matching pad counts, and both would have failed at assembly.
+5. Diff the BOM against the built circuit — this is the check that *does* see package
+   variants, values and symbols:
+   `python3 ${CLAUDE_PLUGIN_ROOT:-.}/scripts/validate-bom.py sourcing/sourced_bom.csv --circuit circuits/<name>`
+   Any mismatch is a **HIGH** finding, and you say which side you believe is wrong: a stale
+   BOM cell goes to `part-sourcer`, a wrong part in the code to that block's coder. A missing
+   `sourced_bom.csv` is itself a HIGH finding against sourcing, not a reason to skip the check.
+6. **Go through the checklist below** — defects ERC cannot see, which is where your value
    is. Start at these places rather than re-reading the whole design to find where to look.
-6. Write `erc_report.md`: top line `"X errors, Y warnings, Z notes. Circuit is [PASS/FAIL]."`,
+7. Write `erc_report.md`: top line `"X errors, Y warnings, Z notes. Circuit is [PASS/FAIL]."`,
    findings sorted by severity, then a summary table.
 
 ## Checklist — defects that pass ERC
@@ -69,9 +81,11 @@ a dead or out-of-spec board:
 - **Reproducibility.** Run twice; the netlists may differ only in the `(date …)` line
   (`rules/skidl-syntax.md` § Stable netlists). No `_1`-suffixed refdes.
 
-**PASS requires 0 errors *and* clean footprint validation.** A circuit with a missing
-footprint is never PASS, whatever the ERC count says — it will fail on KiCad import, after
-the user has already believed it was done.
+**PASS requires 0 errors, clean footprint validation, *and* a clean `validate-bom.py`.** A
+circuit whose BOM disagrees with it is never PASS: the netlist and the BOM are the two files
+the fabricator receives, and a design that ships an inconsistent pair has not been reviewed,
+only run. A circuit with a missing footprint is never PASS either, whatever the ERC count
+says — it will fail on KiCad import, after the user has already believed it was done.
 
 On FAIL, name the agent to re-invoke and the specific errors it owns: one block's parts →
 that `skidl-block-coder`; wiring between blocks → `skidl-assembler`; pin or topology conflict

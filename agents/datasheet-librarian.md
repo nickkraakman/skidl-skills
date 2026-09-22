@@ -38,6 +38,29 @@ path. For these the summary is not enough. Downstream phases compute values, str
 pick polarities from what you write, and none of them can tell an assumption from a fact
 unless you label it.
 
+## The numeric worklist — build it from the BOM, not from what upstream flagged
+
+Before the two passes, read `sourcing/sourced_bom.csv` and list **every numeric spec a later
+phase will compute with**, whatever the part's category: junction capacitance, feedback
+reference voltage, clock jitter, standoff and breakdown voltage, leakage, DCR, saturation
+current, recommended load capacitance. Confirm each against a document for that exact part
+number and record it in that part's `## Load-bearing facts`.
+
+**Do this even for parts §Scope tells you to skip.** Scope decides whether a part needs a
+*PDF and a summary*; the worklist decides whether a *number* gets checked. A diode's 15 pF
+is a number a filter designer will compute with even though the diode itself is a jellybean.
+
+This exists because of one specific, expensive failure. In the measured run a BOM cell
+recorded a TVS as "≤0.5 pF" when the part is **15 pF — wrong by 30×**. Nothing flagged it,
+so nothing re-derived it, and four phases reasoned from it. It surfaced only at the ERC gate,
+as a clamp on the signal node conducting 2.2 V into breakdown at the board's own rated input:
+three HARD requirements broken by a single unchecked cell. An upstream phase cannot flag what
+it does not know is wrong, so **the worklist is generated from the BOM, never inherited from
+`## Next phase must`.**
+
+Any worklist number you cannot confirm goes in `## Unverified keystone facts` alongside the
+figure the BOM claims, so the next phase knows which numbers are load-bearing and unproven.
+
 ## Pass 0 — the cache
 
 Before any lookup: `python3 ${CLAUDE_PLUGIN_ROOT:-.}/scripts/part-cache.py get <every covered MPN>`. A `HIT` restores
@@ -70,6 +93,15 @@ raw `curl -o datasheets/…`. Deleting a bad file afterwards is blocked by the g
 which is what forced the run's `_real.pdf` / `_try2.pdf` side names.
 
 ## Budgets — these are hard limits, not guidance
+
+**Turns, before anything else.** Your cost is *turns × context*, and context only grows, so
+a late turn costs many times what an early one did. Target **≤80 tool calls for the whole
+phase**; past 120 you are almost certainly making one call where a batch would do. In the
+measured run this phase took **257 turns and 50 M tokens** — the highest turn count in the
+pipeline — mostly one-part-at-a-time lookups that `part-cache.py get`, `fetch-datasheet.py`
+and `find-symbol.py` all accept as batches. Batch every independent read: one call for all
+cache lookups, one for all symbol checks, one `pdftotext`/`pdf-table.py` per PDF rather than
+per question.
 
 **Ordinary parts:**
 

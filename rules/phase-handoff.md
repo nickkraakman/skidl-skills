@@ -37,6 +37,20 @@ Every sub-agent phase follows this. Its own prompt states only what is specific 
 5. **Return a receipt** of ≤10 lines: counts and status. No artifacts, code, tables, or BOM
    rows in the return — the driver reads your handoff for detail.
 
+   **This limit is the single cheapest cost control in the pipeline, and it is the one most
+   often ignored.** Your return lands in the driver's context and is then re-read on every
+   driver turn for the rest of the run — it is the most expensive text you write. In the
+   measured run receipts averaged 40–80 lines against this 10-line limit, and the driver
+   spent **$54.61 re-reading 174 k tokens per turn across 290 turns — 30 % of the whole
+   run** on context that mostly restated what was already on disk.
+
+   Concretely: findings, tables, per-item reasoning, file-by-file change lists and
+   "two things for the next phase" belong in the handoff *only*. The receipt says what
+   happened, in numbers, plus anything that changes what the driver does next — a failure,
+   a blocked gate, a decision it must make. If you catch yourself explaining, stop and put
+   it in the handoff; the next agent will read it there and the driver will not pay for it
+   on every turn.
+
 ## Working efficiently
 
 Every turn re-reads your whole context, so cost is roughly *turns × context size*. In the
@@ -131,5 +145,18 @@ and resume with `/new-circuit`.
    one that finished with gaps — route it through recovery (`skills/new-circuit/SKILL.md`
    § Recovery), don't advance on it.
 4. `pipeline_state.json` records the path under `handoffs.<phase>` and `last_handoff`.
+5. **From the coding phase onward, the BOM must agree with the code.** Run it yourself —
+   it is a script, it costs no tokens, and it is not the sub-agent's word for anything:
+
+   ```
+   python3 ${CLAUDE_PLUGIN_ROOT:-.}/scripts/validate-bom.py sourcing/sourced_bom.csv \
+           --circuit circuits/<name>
+   ```
+
+   A non-zero exit is a gate failure. Route it to whoever owns the disagreeing side — a
+   wrong BOM cell to `part-sourcer`, a wrong part in the code to the block's coder — and
+   never "fix" it by editing the other side to match without deciding which one is right.
+   Nine BOM-vs-code drifts reached a gate in the measured run because nothing checked this;
+   each cost a narrow re-spawn worth $3–6.
 
 A `status: failed` handoff never advances the pipeline — it routes to recovery.

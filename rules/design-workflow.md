@@ -21,7 +21,7 @@ elsewhere — link here.
 |---|-------|---------|-------|----------------|-----------|
 | 1 | requirements | main thread (`skills/new-circuit/interview.md`) | the user | `handoffs/01_requirements.md` | `SPEC.md` |
 | 2 | architecture | `circuit-architect` | `01_requirements.md` | `handoffs/02_architecture.md` | `architecture/*` |
-| 3 | sourcing | `part-sourcer` | `02_architecture.md` | `handoffs/03_sourcing.md` | `sourcing/sourced_bom.md` |
+| 3 | sourcing | `part-sourcer` | `02_architecture.md` | `handoffs/03_sourcing.md` | `sourcing/sourced_bom.md` **+ `sourced_bom.csv`** |
 | 4 | datasheets | `datasheet-librarian` | `03_sourcing.md` | `handoffs/04_datasheets.md` | `datasheets/*` |
 | 5 | coding | `skidl-coder` **or** `skidl-block-coder`×N + `skidl-assembler` | `04_datasheets.md` | `handoffs/05_coding.md` (+ `05_blocks/<id>.md`) | `circuits/*` |
 | 6 | erc | `erc-reviewer` | `05_coding.md` | `handoffs/06_erc.md` | `erc_report.md` — **0 errors** required |
@@ -96,7 +96,11 @@ A pyenv/asdf shim measured 18× slower per call.
   new files there is allowed. It parses the command text, so a write done inside a script
   is out of its sight; edit circuit files with Write/Edit.
 - **PostToolUse (Write|Edit)** — syntax-checks every `circuits/**.py` and validates its
-  footprint strings; agents do not need to run the validator by hand after a Write or Edit
+  footprint strings; agents do not need to run the validator by hand after a Write or Edit.
+  Note what this does *not* cover: footprint validation checks that a library file exists,
+  never which package variant the sourced MPN ships in. That check is `validate-bom.py`,
+  which has to build the circuit and so is a gate step (`rules/phase-handoff.md` § Gate
+  item 5), not a per-write hook.
 - **SessionStart** — caches the interpreter path, writes the session-start marker, then
   environment check + current pipeline status
 - **Stop** — `stop-check.py` warns (non-blocking `systemMessage`) when circuit code changed

@@ -49,10 +49,34 @@ prompt, and never pass a `model` override — the agent's frontmatter owns that.
 sub-agent needs content, its entry-point handoff points at the file and it reads it in its
 own context.
 
+**Scope a narrow re-invocation by the change, not by the row count.** "Fix these two BOM
+rows" reads as a fence, and a good agent will obey it literally — leaving everything the
+change *implies* untouched and correctly flagging it instead. In the measured run a
+regulator swap scoped that way left its feedback dividers sized for the retired part's
+reference voltage and its inductor at the old value; closing them took a second spawn that
+cost as much as the first. Say **"make this change and everything it depends on"**, name the
+parts you already know are implicated, and let the agent report anything further it finds.
+A re-spawn is far more expensive than an over-wide scope.
+
 **Keep your own context thin.** Read handoffs and `pipeline_state.json`, not artifacts.
 Reading one artifact to settle a routing question is allowed and is cheaper than a re-spawn;
 carrying that artifact into the next spawn prompt is not. If you find yourself needing an
 artifact repeatedly, the previous handoff was inadequate — say so and have it rewritten.
+
+**Your context is the most expensive in the pipeline — and it is you who fills it.** Every
+turn re-reads everything the conversation has accumulated, so cost is *turns × context*.
+In the measured run the driver paid **$54.61 — 30 % of the whole run — re-reading 174 k
+tokens per turn over 290 turns**, while all 23 sub-agents together came to $129. Two habits
+cause it, both yours to fix:
+
+- **Do not restate a sub-agent's report back to the user.** It is already in your context;
+  paraphrasing it doubles it, permanently. Summarise from the `## Receipt` in a few lines
+  and name the file for anything longer.
+- **Do not re-derive on-disk facts in prose.** A number you need again is in the handoff.
+  Re-stating it in your own message makes you pay for it on every remaining turn.
+
+When a sub-agent returns 60 lines where the contract allows 10, that is a contract breach
+worth naming in your next work order to that agent — not something to absorb silently.
 
 ## After a phase
 
@@ -63,6 +87,10 @@ artifact repeatedly, the previous handoff was inadequate — say so and have it 
      `partial`): re-invoke the same agent once — *"Your handoff failed the gate: \<specific
      failure\>. Fix only the handoff file — do not redo the phase work."* Fails twice → halt
      and report. Never write another agent's handoff content yourself.
+   - **From the coding phase onward, gate item 5 runs `validate-bom.py` yourself.** It is a
+     script; it costs nothing and it is not the agent's word for anything. A non-zero exit
+     routes to whichever side is wrong — a bad cell to `part-sourcer`, a bad part in the
+     code to that block's coder. Decide which side is right before either is edited.
 2. Update `pipeline_state.json`: `stage`, the phase's `handoffs.<phase>` path,
    `last_handoff`, and any counter that moved.
 3. Summarize to the user from the handoff's `## Receipt`, then ask:
@@ -173,7 +201,16 @@ its result is a mid-sentence fragment rather than a receipt:
 1. **Check the disk before anything else.** Read its handoff (written first, per
    `rules/phase-handoff.md`) and list its artifacts. A kill after real progress is a
    resume, not a restart.
-2. **API rate or spend limit** (HTTP 429, "spend limit", "session limit resets <time>").
+2. **Transient server error** (HTTP 500, 502, 503, 529, "Overloaded", "Internal server
+   error"). Not a rate limit and not a phase failure — the agent simply died. Check the
+   disk per step 1, then **re-spawn immediately without asking**, narrowing the work order
+   to whatever is not already on disk. Do this up to **three times** before treating it as
+   a real failure; add a short wait (~60 s) only if two fire back to back. Tell the agent
+   in its work order that a previous attempt died this way and whether anything survived,
+   so it does not redo finished work. In the measured run the ERC gate was killed twice
+   like this before it ever produced a verdict — each death cost a spawn's read-in and
+   hours of wall clock for nothing, because the pipeline sat waiting to be told to retry.
+3. **API rate or spend limit** (HTTP 429, "spend limit", "session limit resets <time>").
    Re-spawning immediately just dies again — but **parking the pipeline on the user is
    worse**. In the measured run two such kills cost ~17 h of wall clock, and ~10 h of that
    was the limit already reset with the driver idle, waiting for someone to type "keep
@@ -194,12 +231,12 @@ its result is a mid-sentence fragment rather than a receipt:
       *monthly* ceiling that will not clear inside this session, or fires a second time on
       the same agent after a wait. Then give a diagnostic: what is done, what is pending,
       and when it can restart.
-3. **Context exhaustion.** The signature: resuming it returns the *same* result text at
+4. **Context exhaustion.** The signature: resuming it returns the *same* result text at
    nearly the same token count (~200 k) with no new files on disk — each resume replays
    the whole transcript and dies at the same spot. **Never resume such an agent again.**
    Spawn a fresh one whose work order lists what is already on disk as *done — do not
    redo*, and narrows the scope to what remains.
-4. Do not do the sub-agent's work in the driver thread unless no sub-agent can run at all,
+5. Do not do the sub-agent's work in the driver thread unless no sub-agent can run at all,
    and then say so to the user. The driver's context is the most expensive in the
    pipeline — every turn re-reads everything the conversation has accumulated.
 

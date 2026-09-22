@@ -15,7 +15,9 @@ alwaysApply: true
 - `outputs/` — generated netlists (`.net`), BOMs (`.xml`), schematics (`.svg`)
 - `datasheets/` — PDFs named by MPN + `<MPN>_SUMMARY.md` per part
 - `architecture/` — block diagram, net plan, IC selection, skeleton BOM, design risks
-- `sourcing/` — `sourced_bom.md`, `sourcing_failures.md`
+- `sourcing/` — `sourced_bom.md` (human-readable), `sourced_bom.csv` (machine-checked
+  against the built circuit by `scripts/validate-bom.py` at every gate from coding
+  onward — the two must agree), `sourcing_failures.md`
 - `handoffs/` — one file per pipeline phase, the **only** channel between phases:
   - `01_requirements.md`, `02_architecture.md`, `03_sourcing.md`, `04_datasheets.md`,
     `05_coding.md`, `06_erc.md`

@@ -18,8 +18,9 @@ which is exactly what makes a substitution safe or unsafe; `## Do not redo` is f
 `## Parts by block` is the table you extend. Then `architecture/skeleton_bom.md` and
 `architecture/ic_selection.md`.
 
-**Exit:** `handoffs/03_sourcing.md`, `next_phase: 04_datasheets`, artifact
-`sourcing/sourced_bom.md`.
+**Exit:** `handoffs/03_sourcing.md`, `next_phase: 04_datasheets`, artifacts
+`sourcing/sourced_bom.md` **and** `sourcing/sourced_bom.csv` (the machine-checked one —
+see below; a handoff that lists only the markdown fails the gate).
 
 ## Batch first, then per-part exceptions
 
@@ -59,6 +60,44 @@ that don't resolve — using the per-part rules below.
 Write `sourcing/sourced_bom.md` with one row per ref designator:
 `Ref | MPN | LCSC# | Stock | Unit price | Package | Tier | KiCad symbol | KiCad footprint | Notes`.
 The `KiCad symbol` column is `Lib:Symbol` or `⚠️ SYMBOL NEEDED`.
+
+## Also write `sourcing/sourced_bom.csv` — this one is machine-checked
+
+The markdown BOM is for humans; the CSV is what `validate-bom.py` diffs against the built
+circuit at every gate from coding onward. **Both must exist and agree.** Header row, one
+logical row per distinct part (a row may cover several refdes):
+
+```csv
+refdes,mpn,lcsc,value,package,footprint,symbol,tier,stock,notes
+"R100,R200",WR08X9093FTL,C170980,909k,0805,Resistor_SMD:R_0805_2012Metric,Device:R,Extended,4531,[calc] exact E96 — not 910k
+U31,W25Q32JVSSIQ,C179173,W25Q32JVSSIQ,SOIC-8-208mil,Package_SO:SOIC-8_5.3x5.3mm_P1.27mm,my_board:W25Q32JVSSIQ,Extended,12000,config flash
+```
+
+Rules that make the check work — a sloppy CSV is worse than none:
+
+- **`refdes`** accepts a list or a range: `"R1,R2"`, `C10-C29`, or a mix. Every part the
+  circuit builds must be covered exactly once. A refdes the architect reserved but the
+  design does not place must **not** appear.
+- **`value`** is what SKiDL puts in the part's `value=`. It is compared numerically, so
+  `100nF` and `0.1uF` agree — but `220pF` and `200pF` do not.
+- **`package`** must name the **body variant**, not just the family. Write
+  `SOIC-8-208mil`, never bare `SOIC-8`; `SOD-923`, never `SOD`. This column is the only
+  thing standing between the design and a part with the right pad count on the wrong land
+  pattern. `validate-footprints.py` cannot catch that, and has passed it before.
+- **`footprint`** and **`symbol`** are compared verbatim against the circuit. Change either
+  in the markdown BOM and you change it here in the same edit.
+- **Never define a value by pointing at another row.** A note reading "same MPN as C101"
+  silently re-values C103 the day C101 changes. Every row carries its own value.
+
+Run the check yourself before handing off, as soon as circuit code exists:
+
+```
+python3 ${CLAUDE_PLUGIN_ROOT:-.}/scripts/validate-bom.py sourcing/sourced_bom.csv \
+        --circuit circuits/<name>
+```
+
+On the first sourcing pass there is no code yet and nothing to diff — say so in the handoff
+and let the coding gate be the first to run it.
 
 ## When a part cannot be sourced
 
@@ -102,7 +141,9 @@ Section content specific to this phase:
   bite three phases later.
 - **Do not redo** — confirmed parts. The coder uses these MPNs, LCSC numbers, and footprint
   strings verbatim.
-- **Receipt** — parts sourced, Basic/Preferred/Extended split, failures, custom footprints,
-  and your `status:`.
+- **Receipt** — **at most 10 lines.** Parts sourced, Basic/Preferred/Extended split,
+  failures, custom footprints, whether `validate-bom.py` ran and what it said, and your
+  `status:`. Detail goes in the handoff; the receipt is what lands in the driver's context
+  and is re-read on every subsequent driver turn.
 
 Return the receipt. Do not write `pipeline_state.json` — the driver owns it.

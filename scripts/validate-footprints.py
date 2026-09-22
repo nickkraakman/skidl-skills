@@ -121,7 +121,11 @@ def main():
         sys.exit(1)
     else:
         file_word = "file" if len(files) == 1 else "files"
-        print(f"✓ All footprints valid ({total} checked across {len(files)} {file_word})")
+        print(f"✓ All footprint strings RESOLVE ({total} checked across {len(files)} {file_word})")
+        print("  Resolution only: the library and the .kicad_mod exist. This check cannot")
+        print("  see which package variant the sourced MPN ships in, so a 208-mil part on")
+        print("  a 150-mil land pattern passes here with matching pad counts. Run")
+        print("  validate-bom.py for the package check — this is NOT a footprint gate pass.")
 
 
 if __name__ == "__main__":
