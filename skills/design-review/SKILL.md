@@ -1,89 +1,83 @@
 ---
 name: design-review
 description: >-
-  Performs a comprehensive three-angle review of a SKiDL circuit: ERC (via
-  erc-reviewer agent), architecture sanity against requirements, and SKiDL code
-  quality. Aggregates findings into outputs/design_review.md with severity-sorted
-  issues and suggested fixes. Use before exporting a netlist, after the skidl-coder
-  finishes, or when the user asks to review, check, or validate a circuit.
-  Invoked via /skidl-ee:design-review.
+  Three-angle review of a SKiDL circuit — ERC, architecture against requirements, and code
+  quality — aggregated into outputs/design_review.md with severity-sorted findings and
+  fixes. Use before exporting a netlist, after the coder finishes, or when the user asks
+  to review, check, or validate a circuit.
 ---
 
 # Design Review
 
-## When to use
-- Before exporting a netlist or generating a BOM
-- After skidl-coder finishes a circuit
-- User says "review the circuit", "design review", or "check the design"
-- Invoked via `/skidl-ee:design-review [circuit_name]`
+Runs in the main thread. Unlike a pipeline phase, a review deliberately reads across all
+phases — but read the handoffs before the artifacts.
 
-## Inputs
-- `circuits/<circuit_name>.py` — SKiDL source
-- `SPEC.md` — captured design requirements
-- `architecture/` folder (if present) — block diagram and net plan
-- `pipeline_state.json` — current pipeline status
+## Read the handoff chain first
 
-## Procedure
+Each `## Decisions` section tells you what was chosen *and why*, which is the difference
+between a finding and a false positive:
 
-Run these three checks (in parallel where possible):
+| Handoff | What it saves you from flagging |
+|---|---|
+| `01_requirements.md` | Judging the design against requirements it never had — constraints are marked `[HARD]`/`[SOFT]` |
+| `02_architecture.md` | Re-litigating IC and topology choices made for a stated reason |
+| `03_sourcing.md` | Flagging a deliberate substitution, or missing a `⚠️ CUSTOM FP NEEDED` |
+| `05_coding.md` | Re-reporting intentional NC pins, open-drain nets, known false positives |
+| `06_erc.md` | Repeating an ERC run whose dispositions are already recorded |
 
-### 1. Electrical Rules (ERC)
-- Spawn the `erc-reviewer` agent (it applies the erc-rules skill automatically)
-- Receive `erc_report.md` with pass/fail verdict
+A finding that contradicts a `## Decisions` entry is still valid — but say which decision it
+contradicts and why the reasoning does not hold. That is worth far more than a bare flag.
 
-### 2. Architecture Sanity
-- Re-read `SPEC.md` and `architecture/` folder
-- Check:
-  - All functional blocks present in the circuit?
-  - Power budget realistic?
-  - Net plan complete and consistent with code?
-  - Known design risks (decoupling, protection, EMI) addressed?
+## 1. Electrical rules
 
-### 3. SKiDL Code Quality
-- Read current `circuits/*.py` file(s)
-- Verify using the `.claude/rules/skidl-syntax.md` rules:
-  - Every part has `ref`, `value`, and `footprint`?
-  - `@subcircuit` used for repeated blocks?
-  - Decoupling caps named `C_DECOUP_*`?
-  - `NC` on all intentionally unused pins?
-  - Net naming: UPPERCASE power rails, camelCase signals?
-  - `ERC()` call present in `__main__`?
+If `handoffs/06_erc.md` exists and is newer than every file under `circuits/`, the ERC
+verdict is current: read it and `erc_report.md`, and do not re-run anything. Only when it is
+missing or stale do you spawn the `erc-reviewer` agent. Re-running a clean ERC to confirm it
+is clean is the most common waste in this pipeline.
 
-### 4. Footprint Validation
-- Run: `python3 .claude/scripts/validate-footprints.py circuits/<circuit_name>/` (or `.py` for monolithic)
-- Every missing footprint is a **HIGH** severity finding — it will cause KiCad import errors
-- For each missing footprint in the report:
-  - If the script suggests close matches → recommend the corrected string
-  - If no standard library match exists → generate a custom footprint:
-    1. Read the datasheet mechanical drawing from `datasheets/<MPN>_SUMMARY.md` or PDF
-    2. Run `.claude/scripts/generate-footprint.py` with pad positions and sizes
-    3. Update the circuit code to reference `ProjectLocal:FootprintName`
-- Do not mark review complete until footprint validation exits 0
+## 2. Architecture sanity
+
+Re-read `SPEC.md`, `architecture/`, and the `## Carried forward` section of every handoff —
+deferred questions and known gaps concentrate there. Check:
+
+- Every functional block present in the code?
+- Power budget realistic against the `[HARD]` current constraints?
+- Net plan complete and consistent with what the code actually connects?
+- Known risks from `design_risks.md` (decoupling, protection, EMI, thermal) addressed?
+
+## 3. Code quality
+
+Read `circuits/*.py` and check against `rules/skidl-syntax.md`: `ref`/`value`/`footprint` on
+every part, `@SubCircuit` per functional block with a docstring, `C_DECOUP_*` naming, `NC` on
+intentionally unused pins, UPPERCASE power / camelCase signal nets, `.drive = POWER` on
+supplies, `ERC()` in `__main__`.
+
+## 4. Footprints
+
+`python3 ${CLAUDE_PLUGIN_ROOT:-.}/scripts/validate-footprints.py circuits/<name>.py` (or the
+package directory). Every missing footprint is a **HIGH** finding — it breaks KiCad import.
+Use the script's close match, or generate one with `scripts/generate-footprint.py` from the
+datasheet mechanical drawing and update the code to `ProjectLocal:<Name>`. The review is not
+complete while validation exits non-zero.
 
 ## Output
 
-Write `outputs/design_review.md` using this structure:
+Write `outputs/design_review.md`:
 
 ```
 # Design Review — <circuit_name>
 
 ## Summary
 ERC: PASS/FAIL | Architecture: OK/Issues | Code: OK/Issues
-Severity: <count> HIGH, <count> MEDIUM, <count> LOW issues
+<n> HIGH, <n> MEDIUM, <n> LOW
 
 ## Findings
-(sorted HIGH → MEDIUM → LOW)
-
-| # | Severity | Area | Issue | Suggested Fix |
+| # | Severity | Area | Issue | Suggested fix |
 |---|----------|------|-------|---------------|
-| 1 | HIGH | ERC | Two OUT pins on net VCC | Add series resistor |
-...
 ```
 
-## Validation
-
-- Every HIGH-severity finding must include a specific SKiDL fix snippet
-- Update `pipeline_state.json` with `review_status` after writing the report
-- If HIGH severity issues found → offer to auto-fix by spawning `skidl-coder` with the report
-- If no issues → declare circuit ready for BOM/netlist export
-- Do not mark review complete until all three checks have been run
+Every HIGH finding carries a specific SKiDL fix snippet. Every open item in any handoff's
+`## Carried forward` is either resolved by the code or appears here as a finding — silently
+dropping one is how known gaps reach fabrication. Record `review_status` in
+`pipeline_state.json`, then offer to spawn `skidl-coder` with the report if there are HIGH
+findings, or declare the circuit ready for export if there are none.

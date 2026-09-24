@@ -16,6 +16,8 @@
       "mcp__pcbparts__*",
       "mcp__claude_ai_pcbparts__*",
       "Read(//Applications/KiCad/**)",
+      "Read(//usr/local/share/kicad/**)",
+      "Read(//usr/share/kicad/**)",
       "WebSearch",
       "WebFetch(domain:www.vishay.com)",
       "WebFetch(domain:www.mouser.com)",

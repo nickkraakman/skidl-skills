@@ -18,24 +18,27 @@ What remains is parts placement and routing, which is actively being solved by [
 
 ## What's included
 
-This Claude Code plugin includes 9 agents:
+`/new-circuit` drives the design pipeline from your main conversation — the requirements
+interview and every approval gate happen there, so you are always talking to the driver
+directly. The phases that don't need you run as sub-agents:
 
-1. **Orchestrator** - The project manager, who's making sure the job get's done, and done right!
-2. **Requirements Interviewer** - Helps you define a `SPEC.md` with a concise description of your circuit
-3. **Circuit Architect** - Turns `SPEC.md` into professional architecture documents and a skeleton BOM
-4. **Part Sourcer** - Sources in-stock parts from suppliers and retrieves KiCad footprints
-5. **Datasheet Librarian** - Gathers specs and datasheets for significant parts and stores them locally
-6. **SKiDL Coder** - Writes the SKiDL circuit code for simple circuits
-7. **SKiDL Block Coder** - Writes SKiDL code for a single sub-circuit of a more complex circuit
-8. **SKiDL Assembler** - Wires together completed sub-circuit files into a runnable circuit package
-9. **ERC Reviewer** - Runs ERC, classifies messages, suggests precise fixes, and produces a clear PASS/FAIL report
+1. **Circuit Architect** — turns `SPEC.md` into block diagram, net plan, IC selection, skeleton BOM, and design risks
+2. **Part Sourcer** — sources in-stock parts from suppliers and retrieves KiCad footprints
+3. **Datasheet Librarian** — gathers specs and datasheets for the significant parts
+4. **SKiDL Coder** — writes the circuit code for simple circuits (≤3 blocks)
+5. **SKiDL Block Coder** — writes one sub-circuit of a complex circuit; one work order at a time
+6. **SKiDL Assembler** — wires completed sub-circuits into a runnable circuit package
+7. **ERC Reviewer** — the independent gate: runs ERC, classifies every message, produces a PASS/FAIL report
+
+Each phase hands off to the next through a file on disk, so `/clear` is safe at any approval
+gate — resume with `/new-circuit`.
 
 On top of that, you get:
 
-- 5 scripts
-- 4 skills
-- 4 hooks
-- 2 rules
+- 4 skills (`/new-circuit`, `/design-review`, `/find-part`, `erc-rules`)
+- 14 scripts (8 tools, 5 hook scripts, 1 shared module)
+- 4 hooks (all deterministic scripts — no model calls)
+- 6 rules
 
 ## Installation
 
@@ -68,7 +71,7 @@ For Windows, you might have to ask Claude to help you translate the above instru
 
 ## Usage example
 
-We'll open claude code, and run the `/new-circuit` command. The `Orchestrator` agent will take over from there and guide you through the process.
+We'll open claude code, and run the `/new-circuit` command. It takes over from there and guides you through the process, asking for approval at every stage.
 
 ```bash
 claude

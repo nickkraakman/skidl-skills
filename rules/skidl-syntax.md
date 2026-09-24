@@ -17,6 +17,11 @@ alwaysApply: false
 - SKiDL slices `[2:4]` are **inclusive on both ends** (unlike Python)
 - Group functional blocks into `@SubCircuit` decorated functions with docstrings
 - Use `TEMPLATE` copies for repeated passives; never duplicate Part definitions
+- Every `@SubCircuit` gets a docstring: purpose, inputs/outputs, assumptions
+- Comment each section with the architecture block or net-plan row it implements
+- Decoupling: 100 nF + 10 µF per IC VCC pin, named `C_DECOUP_<IC_REF>`
+- Take MPNs, values, and footprint strings from `sourcing/sourced_bom.md` verbatim —
+  never invent a footprint and never hard-code a value that belongs in the BOM
 
 # SKiDL Syntax Reference
  
@@ -123,20 +128,62 @@ VIN = Net('VIN'); VIN.drive = POWER
 GND = Net('GND'); GND.drive = POWER
 HV_PLUS = Net('HV_PLUS')
 
-power_input(vin=VIN, hv_plus=HV_PLUS, gnd=GND)
+power_input(vin=VIN, hv_plus=HV_PLUS, gnd=GND, tag='power_input')
+
+def _stabilize_tags():
+    """Derive every untagged part's tag from its refdes (see "Stable netlists")."""
+    for part in default_circuit.parts:
+        if not getattr(part, 'tag', None):
+            part.tag = part.ref
 
 if __name__ == '__main__':
+    _stabilize_tags()
     ERC()
     generate_netlist(file_='outputs/my_circuit.net')
     generate_xml(file_='outputs/my_circuit_bom.xml')
 ```
 
+Run a modular circuit **as a module, from the project root**:
+`python -m circuits.my_circuit`. Running the file (`python circuits/my_circuit/__main__.py`)
+fails on the relative imports with "attempted relative import with no known parent
+package". The full command, with KiCad paths, is in `rules/environment.md`.
+
 Key rules for modular blocks:
 - Block files: only `from skidl import *`, no cross-block imports
 - No `ERC()`, `generate_netlist()`, or `__main__` in block files
-- Function signature is dictated by the orchestrator's block manifest
+- Function signature is dictated by the block manifest in `handoffs/02_architecture.md`
 - Ref designators are pre-assigned per block (no collisions)
 - Assembly file (`__main__.py`) creates all nets, calls all blocks, runs ERC
+- A block instantiated more than once (e.g. one analog channel ×2) takes an instance
+  argument and offsets its refdes by it — `ref=f'U{100*ch + 7}'` gives U107/U207 — so
+  every instance has deterministic references. Otherwise SKiDL uniquifies collisions with
+  `_1` suffixes (`U8_1`), which breaks the BOM-to-board mapping.
+
+## Stable netlists
+
+SKiDL derives each component's netlist UUID from its `tag`, and invents a **random** tag
+when none is set, logging a "Missing tag" warning per part (445 in the measured run).
+With random tags every regeneration produces a new netlist. KiCad's "update PCB from
+schematic" then treats every part as new and discards placement and routing. Two things
+make it reproducible:
+
+- Pass `tag='<block_id>'` on every block call in `__main__.py` (`tag='afe_ch1'`,
+  `tag='afe_ch2'` for repeated blocks).
+- Call `_stabilize_tags()` (template above) before `ERC()`. It gives each untagged part
+  its refdes as its tag.
+
+Two runs of unchanged code then produce netlists that differ only in the `(date …)`
+header line. Editing a block file also shifts the `SKiDL Line` field (source file:line)
+of every part defined below the edit. That is metadata: component UUIDs, values and
+connectivity are unchanged, and KiCad keeps placement.
+
+## Exposed pads
+
+A QFN/LFCSP footprint's exposed pad has its own pad number (e.g. `33` on a 32-pin part).
+If the symbol has no pin with that number, the pad gets **no net** in the netlist: the
+thermal and ground pad ends up unconnected on the board, and neither ERC nor the
+footprint validator notices. Connect it (`U['EP'] += gnd`, or the supply the datasheet
+names). Generated symbols must include it.
 
 **Modular block file template:**
 ```python
